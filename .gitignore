@@ -1,0 +1,10 @@
+.DS_Store
+.claude/settings.local.json
+.env
+.venv/
+__pycache__/
+
+# Voice recordings and anything containing dictated text stay on this Mac.
+bench/clips/*
+!bench/clips/.gitkeep
+bench/results/raw/

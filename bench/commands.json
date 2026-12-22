@@ -1,0 +1,764 @@
+{
+  "charts": {
+    "launch": {
+      "title": "Launch plan",
+      "nodes": [
+        {"id": "n1", "label": "Idea", "shape": "ellipse"},
+        {"id": "n2", "label": "Draft", "shape": "box"},
+        {"id": "n3", "label": "Review", "shape": "box"},
+        {"id": "n4", "label": "Ship", "shape": "ellipse"}
+      ],
+      "edges": [
+        {"from": "n1", "to": "n2", "label": ""},
+        {"from": "n2", "to": "n3", "label": ""},
+        {"from": "n3", "to": "n4", "label": ""}
+      ]
+    },
+    "login": {
+      "title": "Login",
+      "nodes": [
+        {"id": "n1", "label": "Start", "shape": "ellipse"},
+        {"id": "n2", "label": "Enter password", "shape": "box"},
+        {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+        {"id": "n4", "label": "Dashboard", "shape": "ellipse"},
+        {"id": "n5", "label": "Show error", "shape": "box"}
+      ],
+      "edges": [
+        {"from": "n1", "to": "n2", "label": ""},
+        {"from": "n2", "to": "n3", "label": ""},
+        {"from": "n3", "to": "n4", "label": "yes"},
+        {"from": "n3", "to": "n5", "label": "no"},
+        {"from": "n5", "to": "n2", "label": ""}
+      ]
+    },
+    "food": {
+      "title": "Food order",
+      "nodes": [
+        {"id": "n1", "label": "Place order", "shape": "ellipse"},
+        {"id": "n2", "label": "Payment", "shape": "box"},
+        {"id": "n3", "label": "Cook food", "shape": "box"},
+        {"id": "n4", "label": "Pack food", "shape": "box"},
+        {"id": "n5", "label": "Deliver", "shape": "ellipse"}
+      ],
+      "edges": [
+        {"from": "n1", "to": "n2", "label": ""},
+        {"from": "n2", "to": "n3", "label": ""},
+        {"from": "n3", "to": "n4", "label": ""},
+        {"from": "n4", "to": "n5", "label": ""}
+      ]
+    },
+    "admission": {
+      "title": "College admission",
+      "nodes": [
+        {"id": "n1", "label": "Fill form", "shape": "ellipse"},
+        {"id": "n2", "label": "Upload documents", "shape": "box"},
+        {"id": "n3", "label": "Documents valid?", "shape": "diamond"},
+        {"id": "n4", "label": "Pay fees", "shape": "box"},
+        {"id": "n5", "label": "Fix documents", "shape": "box"},
+        {"id": "n6", "label": "Admission done", "shape": "ellipse"}
+      ],
+      "edges": [
+        {"from": "n1", "to": "n2", "label": ""},
+        {"from": "n2", "to": "n3", "label": ""},
+        {"from": "n3", "to": "n4", "label": "yes"},
+        {"from": "n3", "to": "n5", "label": "no"},
+        {"from": "n5", "to": "n2", "label": ""},
+        {"from": "n4", "to": "n6", "label": ""}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "id": "en-01",
+      "language": "english",
+      "chart": "launch",
+      "command": "Add testing after review",
+      "operations": [
+        {"op": "insert_after", "node": "n3", "to": null, "new_id": "new1", "label": "Testing", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "Draft", "shape": "box"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"},
+          {"id": "n5", "label": "Testing", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n5", "label": ""},
+          {"from": "n5", "to": "n4", "label": ""}
+        ]
+      },
+      "accept": {
+        "Testing": ["Test"]
+      }
+    },
+    {
+      "id": "en-02",
+      "language": "english",
+      "chart": "launch",
+      "command": "Rename draft to first version",
+      "operations": [
+        {"op": "rename_node", "node": "n2", "to": null, "new_id": null, "label": "First version", "shape": null}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "First version", "shape": "box"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-03",
+      "language": "english",
+      "chart": "food",
+      "command": "Remove the pack food step",
+      "operations": [
+        {"op": "remove_node", "node": "n4", "to": null, "new_id": null, "label": null, "shape": null}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-04",
+      "language": "english",
+      "chart": "login",
+      "command": "Put a box called send code between password correct and dashboard",
+      "operations": [
+        {"op": "insert_between", "node": "n3", "to": "n4", "new_id": "new1", "label": "Send code", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Login",
+        "nodes": [
+          {"id": "n1", "label": "Start", "shape": "ellipse"},
+          {"id": "n2", "label": "Enter password", "shape": "box"},
+          {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+          {"id": "n4", "label": "Dashboard", "shape": "ellipse"},
+          {"id": "n5", "label": "Show error", "shape": "box"},
+          {"id": "n6", "label": "Send code", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n6", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n6", "to": "n4", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-05",
+      "language": "english",
+      "chart": "food",
+      "command": "Make payment a diamond",
+      "operations": [
+        {"op": "set_shape", "node": "n2", "to": null, "new_id": null, "label": null, "shape": "diamond"}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "diamond"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-06",
+      "language": "english",
+      "chart": "launch",
+      "command": "Draw an arrow from review back to draft and label it changes needed",
+      "operations": [
+        {"op": "connect", "node": "n3", "to": "n2", "new_id": null, "label": "changes needed", "shape": null}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "Draft", "shape": "box"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n3", "to": "n2", "label": "changes needed"}
+        ]
+      }
+    },
+    {
+      "id": "en-07",
+      "language": "english",
+      "chart": "login",
+      "command": "Delete the arrow from show error to enter password",
+      "operations": [
+        {"op": "disconnect", "node": "n5", "to": "n2", "new_id": null, "label": null, "shape": null}
+      ],
+      "expected": {
+        "title": "Login",
+        "nodes": [
+          {"id": "n1", "label": "Start", "shape": "ellipse"},
+          {"id": "n2", "label": "Enter password", "shape": "box"},
+          {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+          {"id": "n4", "label": "Dashboard", "shape": "ellipse"},
+          {"id": "n5", "label": "Show error", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"}
+        ]
+      }
+    },
+    {
+      "id": "en-08",
+      "language": "english",
+      "chart": "food",
+      "command": "Add a separate box called customer support, don't connect it to anything",
+      "operations": [
+        {"op": "add_node", "node": null, "to": null, "new_id": "new1", "label": "Customer support", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"},
+          {"id": "n6", "label": "Customer support", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-09",
+      "language": "english",
+      "chart": "admission",
+      "command": "After pay fees add get receipt, and then after that add collect ID card",
+      "operations": [
+        {"op": "insert_after", "node": "n4", "to": null, "new_id": "new1", "label": "Get receipt", "shape": "box"},
+        {"op": "insert_after", "node": "new1", "to": null, "new_id": "new2", "label": "Collect ID card", "shape": "box"}
+      ],
+      "expected": {
+        "title": "College admission",
+        "nodes": [
+          {"id": "n1", "label": "Fill form", "shape": "ellipse"},
+          {"id": "n2", "label": "Upload documents", "shape": "box"},
+          {"id": "n3", "label": "Documents valid?", "shape": "diamond"},
+          {"id": "n4", "label": "Pay fees", "shape": "box"},
+          {"id": "n5", "label": "Fix documents", "shape": "box"},
+          {"id": "n6", "label": "Admission done", "shape": "ellipse"},
+          {"id": "n7", "label": "Get receipt", "shape": "box"},
+          {"id": "n8", "label": "Collect ID card", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n4", "to": "n7", "label": ""},
+          {"from": "n7", "to": "n8", "label": ""},
+          {"from": "n8", "to": "n6", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "en-10",
+      "language": "english",
+      "chart": "launch",
+      "command": "Remove review and rename ship to publish",
+      "operations": [
+        {"op": "remove_node", "node": "n3", "to": null, "new_id": null, "label": null, "shape": null},
+        {"op": "rename_node", "node": "n4", "to": null, "new_id": null, "label": "Publish", "shape": null}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "Draft", "shape": "box"},
+          {"id": "n4", "label": "Publish", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n4", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-01",
+      "language": "hinglish",
+      "chart": "launch",
+      "command": "Review ke baad testing add karo",
+      "operations": [
+        {"op": "insert_after", "node": "n3", "to": null, "new_id": "new1", "label": "Testing", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "Draft", "shape": "box"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"},
+          {"id": "n5", "label": "Testing", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n5", "label": ""},
+          {"from": "n5", "to": "n4", "label": ""}
+        ]
+      },
+      "accept": {
+        "Testing": ["Test"]
+      }
+    },
+    {
+      "id": "hi-02",
+      "language": "hinglish",
+      "chart": "launch",
+      "command": "Draft hata do",
+      "operations": [
+        {"op": "remove_node", "node": "n2", "to": null, "new_id": null, "label": null, "shape": null}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n1", "to": "n3", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-03",
+      "language": "hinglish",
+      "chart": "food",
+      "command": "Payment ka naam badal ke online payment kar do",
+      "operations": [
+        {"op": "rename_node", "node": "n2", "to": null, "new_id": null, "label": "Online payment", "shape": null}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Online payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-04",
+      "language": "hinglish",
+      "chart": "food",
+      "command": "Cook food aur pack food ke beech mein quality check daal do",
+      "operations": [
+        {"op": "insert_between", "node": "n3", "to": "n4", "new_id": "new1", "label": "Quality check", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"},
+          {"id": "n6", "label": "Quality check", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n6", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""},
+          {"from": "n6", "to": "n4", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-05",
+      "language": "hinglish",
+      "chart": "login",
+      "command": "Dashboard ko box bana do",
+      "operations": [
+        {"op": "set_shape", "node": "n4", "to": null, "new_id": null, "label": null, "shape": "box"}
+      ],
+      "expected": {
+        "title": "Login",
+        "nodes": [
+          {"id": "n1", "label": "Start", "shape": "ellipse"},
+          {"id": "n2", "label": "Enter password", "shape": "box"},
+          {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+          {"id": "n4", "label": "Dashboard", "shape": "box"},
+          {"id": "n5", "label": "Show error", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-06",
+      "language": "hinglish",
+      "chart": "admission",
+      "command": "Fix documents se upload documents wala arrow hata do",
+      "operations": [
+        {"op": "disconnect", "node": "n5", "to": "n2", "new_id": null, "label": null, "shape": null}
+      ],
+      "expected": {
+        "title": "College admission",
+        "nodes": [
+          {"id": "n1", "label": "Fill form", "shape": "ellipse"},
+          {"id": "n2", "label": "Upload documents", "shape": "box"},
+          {"id": "n3", "label": "Documents valid?", "shape": "diamond"},
+          {"id": "n4", "label": "Pay fees", "shape": "box"},
+          {"id": "n5", "label": "Fix documents", "shape": "box"},
+          {"id": "n6", "label": "Admission done", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n4", "to": "n6", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-07",
+      "language": "hinglish",
+      "chart": "launch",
+      "command": "Review se wapas idea pe ek arrow bana do, uspe rejected likh do",
+      "operations": [
+        {"op": "connect", "node": "n3", "to": "n1", "new_id": null, "label": "rejected", "shape": null}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n2", "label": "Draft", "shape": "box"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n3", "to": "n1", "label": "rejected"}
+        ]
+      }
+    },
+    {
+      "id": "hi-08",
+      "language": "hinglish",
+      "chart": "login",
+      "command": "Password correct aur show error ke beech mein count attempts add karo",
+      "operations": [
+        {"op": "insert_between", "node": "n3", "to": "n5", "new_id": "new1", "label": "Count attempts", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Login",
+        "nodes": [
+          {"id": "n1", "label": "Start", "shape": "ellipse"},
+          {"id": "n2", "label": "Enter password", "shape": "box"},
+          {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+          {"id": "n4", "label": "Dashboard", "shape": "ellipse"},
+          {"id": "n5", "label": "Show error", "shape": "box"},
+          {"id": "n6", "label": "Count attempts", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n6", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n6", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-09",
+      "language": "hinglish",
+      "chart": "food",
+      "command": "Deliver ke baad take feedback add karo",
+      "operations": [
+        {"op": "insert_after", "node": "n5", "to": null, "new_id": "new1", "label": "Take feedback", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"},
+          {"id": "n6", "label": "Take feedback", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""},
+          {"from": "n5", "to": "n6", "label": ""}
+        ]
+      },
+      "accept": {
+        "Take feedback": ["Feedback"]
+      }
+    },
+    {
+      "id": "hi-10",
+      "language": "hinglish",
+      "chart": "admission",
+      "command": "Pay fees ko diamond bana do",
+      "operations": [
+        {"op": "set_shape", "node": "n4", "to": null, "new_id": null, "label": null, "shape": "diamond"}
+      ],
+      "expected": {
+        "title": "College admission",
+        "nodes": [
+          {"id": "n1", "label": "Fill form", "shape": "ellipse"},
+          {"id": "n2", "label": "Upload documents", "shape": "box"},
+          {"id": "n3", "label": "Documents valid?", "shape": "diamond"},
+          {"id": "n4", "label": "Pay fees", "shape": "diamond"},
+          {"id": "n5", "label": "Fix documents", "shape": "box"},
+          {"id": "n6", "label": "Admission done", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n4", "to": "n6", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-11",
+      "language": "hinglish",
+      "chart": "admission",
+      "command": "Pay fees ke baad download receipt daal do aur admission done ka naam welcome kar do",
+      "operations": [
+        {"op": "insert_after", "node": "n4", "to": null, "new_id": "new1", "label": "Download receipt", "shape": "box"},
+        {"op": "rename_node", "node": "n6", "to": null, "new_id": null, "label": "Welcome", "shape": null}
+      ],
+      "expected": {
+        "title": "College admission",
+        "nodes": [
+          {"id": "n1", "label": "Fill form", "shape": "ellipse"},
+          {"id": "n2", "label": "Upload documents", "shape": "box"},
+          {"id": "n3", "label": "Documents valid?", "shape": "diamond"},
+          {"id": "n4", "label": "Pay fees", "shape": "box"},
+          {"id": "n5", "label": "Fix documents", "shape": "box"},
+          {"id": "n6", "label": "Welcome", "shape": "ellipse"},
+          {"id": "n7", "label": "Download receipt", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n4", "to": "n7", "label": ""},
+          {"from": "n7", "to": "n6", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-12",
+      "language": "hinglish",
+      "chart": "food",
+      "command": "Refund naam ka ek alag box banao, kisi se connect mat karna",
+      "operations": [
+        {"op": "add_node", "node": null, "to": null, "new_id": "new1", "label": "Refund", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Cook food", "shape": "box"},
+          {"id": "n4", "label": "Pack food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"},
+          {"id": "n6", "label": "Refund", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n4", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-13",
+      "language": "hinglish",
+      "chart": "food",
+      "command": "Pack food hata do aur cook food ka naam prepare food kar do",
+      "operations": [
+        {"op": "remove_node", "node": "n4", "to": null, "new_id": null, "label": null, "shape": null},
+        {"op": "rename_node", "node": "n3", "to": null, "new_id": null, "label": "Prepare food", "shape": null}
+      ],
+      "expected": {
+        "title": "Food order",
+        "nodes": [
+          {"id": "n1", "label": "Place order", "shape": "ellipse"},
+          {"id": "n2", "label": "Payment", "shape": "box"},
+          {"id": "n3", "label": "Prepare food", "shape": "box"},
+          {"id": "n5", "label": "Deliver", "shape": "ellipse"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n2", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n5", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-14",
+      "language": "hinglish",
+      "chart": "login",
+      "command": "Start ke baad enter email add kar do",
+      "operations": [
+        {"op": "insert_after", "node": "n1", "to": null, "new_id": "new1", "label": "Enter email", "shape": "box"}
+      ],
+      "expected": {
+        "title": "Login",
+        "nodes": [
+          {"id": "n1", "label": "Start", "shape": "ellipse"},
+          {"id": "n2", "label": "Enter password", "shape": "box"},
+          {"id": "n3", "label": "Password correct?", "shape": "diamond"},
+          {"id": "n4", "label": "Dashboard", "shape": "ellipse"},
+          {"id": "n5", "label": "Show error", "shape": "box"},
+          {"id": "n6", "label": "Enter email", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n1", "to": "n6", "label": ""},
+          {"from": "n2", "to": "n3", "label": ""},
+          {"from": "n3", "to": "n4", "label": "yes"},
+          {"from": "n3", "to": "n5", "label": "no"},
+          {"from": "n5", "to": "n2", "label": ""},
+          {"from": "n6", "to": "n2", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "hi-15",
+      "language": "hinglish",
+      "chart": "launch",
+      "command": "Arre woh draft wala step nahi chahiye, aur ship ko box bana do",
+      "operations": [
+        {"op": "remove_node", "node": "n2", "to": null, "new_id": null, "label": null, "shape": null},
+        {"op": "set_shape", "node": "n4", "to": null, "new_id": null, "label": null, "shape": "box"}
+      ],
+      "expected": {
+        "title": "Launch plan",
+        "nodes": [
+          {"id": "n1", "label": "Idea", "shape": "ellipse"},
+          {"id": "n3", "label": "Review", "shape": "box"},
+          {"id": "n4", "label": "Ship", "shape": "box"}
+        ],
+        "edges": [
+          {"from": "n3", "to": "n4", "label": ""},
+          {"from": "n1", "to": "n3", "label": ""}
+        ]
+      }
+    },
+    {
+      "id": "ask-01",
+      "language": "english",
+      "chart": "launch",
+      "command": "Remove the marketing step",
+      "operations": [],
+      "expected": null
+    },
+    {
+      "id": "ask-02",
+      "language": "english",
+      "chart": "food",
+      "command": "Change that one to something better",
+      "operations": [],
+      "expected": null
+    },
+    {
+      "id": "ask-03",
+      "language": "hinglish",
+      "chart": "login",
+      "command": "Password correct ke baad logging add karo",
+      "operations": [],
+      "expected": null
+    },
+    {
+      "id": "ask-04",
+      "language": "hinglish",
+      "chart": "launch",
+      "command": "Budget approval ke baad legal check add karo",
+      "operations": [],
+      "expected": null
+    },
+    {
+      "id": "ask-05",
+      "language": "hinglish",
+      "chart": "admission",
+      "command": "Woh wala idhar kar do",
+      "operations": [],
+      "expected": null
+    }
+  ]
+}
