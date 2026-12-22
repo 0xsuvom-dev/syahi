@@ -1,6 +1,6 @@
 """Prompts and strict JSON schemas sent to Groq (PRD sections 8.2 and 8.3).
 
-The edit prompt has been tuned against commands.json, so it is longer than the PRD's starting version.
+Both prompts started as the PRD's versions and were then tuned using benchmark results.
 """
 
 COMPOSE_PROMPT = """\
@@ -21,7 +21,9 @@ Split the result into pieces, in spoken order:
 - text: everything else
 
 Drop remarks aimed at the app, such as "make a table of". Diagrams have at most 12 nodes, with
-labels of at most 5 words. Use ellipse for start and end, diamond for decisions, box otherwise.
+labels of at most 5 words. Only make nodes for steps the speaker said: never add extra "Start" or
+"End" nodes. Use ellipse for the first and last steps, diamond for decisions, box otherwise.
+A diagram's title is an empty string unless the speaker gave it a name.
 If there is nothing to write, return an empty pieces list.
 """
 

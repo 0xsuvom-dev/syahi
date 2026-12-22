@@ -78,11 +78,26 @@ def similar(a, b):
     return 1 - distance(a, b) / max(len(a), len(b)) >= LOOSE_MATCH
 
 
+def join_split_words(spoken, heard):
+    """Join neighbours in `spoken` that `heard` has as one word: "flow chart" -> "flowchart"."""
+    result, i = [], 0
+    while i < len(spoken):
+        pair = "".join(spoken[i:i + 2])
+        if i + 1 < len(spoken) and pair in heard and pair not in spoken:
+            result.append(pair)
+            i += 2
+        else:
+            result.append(spoken[i])
+            i += 1
+    return result
+
+
 def errors(reference, transcript):
     """Return counts, so several clips can be added up before dividing."""
     spoken, heard = words(reference), words(transcript)
+    loose_spoken, loose_heard = join_split_words(spoken, heard), join_split_words(heard, spoken)
     return {
         "words": len(spoken),
         "exact": distance(spoken, heard),
-        "loose": distance(spoken, heard, similar),
+        "loose": distance(loose_spoken, loose_heard, similar),
     }

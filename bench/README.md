@@ -37,7 +37,8 @@ flowcharts). Next to each, save what was really said, in Latin letters, as `en-0
 ```
 
 **Exact** error rate counts every spelling difference. **Loose** accepts words that are at least
-60% similar, so use it for Hinglish, where "zaruri" and "zaroori" are both right.
+60% similar, and split words such as "flow chart". Use it for Hinglish, where "zaruri" and
+"zaroori" are both right.
 
 Delays are measured from this computer and leave out time spent waiting for rate limits.
 

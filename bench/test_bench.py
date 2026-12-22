@@ -113,6 +113,11 @@ class ErrorRate(unittest.TestCase):
                          {"words": 4, "exact": 2, "loose": 1})
         self.assertEqual(wer.errors("hello", ""), {"words": 1, "exact": 1, "loose": 1})
 
+    def test_split_words_are_loose_matches(self):
+        self.assertEqual(wer.errors("make a flowchart now", "make a flow chart now"),
+                         {"words": 4, "exact": 2, "loose": 0})
+        self.assertEqual(wer.errors("make a flow chart", "make a flowchart")["loose"], 0)
+
     def test_devanagari(self):
         self.assertEqual(wer.words("कल मिलते हैं, करना।"), ["kal", "milte", "hain", "karna"])
         self.assertEqual(wer.errors("kal meeting hai", "कल मीटिंग है")["loose"], 0)
