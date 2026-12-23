@@ -1,0 +1,13 @@
+{
+  "name": "syahi-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "test -n \"$GROQ_API_KEY\" || { echo 'Load your Groq key first. See server/README.md, step 2.'; exit 1; }; CLOUDFLARE_INCLUDE_PROCESS_ENV=true wrangler dev",
+    "test": "node --test test/*.test.js",
+    "check:browser": "node test/browser-check.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

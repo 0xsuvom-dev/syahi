@@ -1,0 +1,126 @@
+// The rules for one recording at a time (PRD section 4.1). Nothing here touches the page, so the
+// recorder, server and clock can be replaced in tests.
+
+import { encodeWav, hasSpeech } from "./wav.js";
+
+export const SHORTEST_HOLD = 300; // milliseconds
+export const LONGEST_HOLD = 5 * 60 * 1000;
+
+/**
+ * States: idle, starting (microphone opening), listening, reading (speech to text), writing,
+ * failed (the recording is kept for Retry).
+ *
+ * onState(state, message) is called on every change, onPieces(pieces) when text is ready.
+ * A message is a code that messages.js turns into a sentence.
+ */
+export function createSession({ recorder, server, onState, onPieces, clock = globalThis }) {
+  let state = "idle";
+  let job = 0; // goes up whenever older work should be ignored
+  let heardAt = 0;
+  let timer = null;
+  let samples = null;
+  let request = null;
+
+  function become(next, message = null) {
+    state = next;
+    onState(next, message);
+  }
+
+  function finish(message) {
+    job++;
+    clock.clearTimeout(timer);
+    request?.abort();
+    request = samples = null;
+    become("idle", message);
+  }
+
+  async function press() {
+    if (state === "reading" || state === "writing") return onState(state, { code: "still-writing" });
+    if (state !== "idle") return;
+    const mine = ++job;
+    become("starting");
+    try {
+      await recorder.start();
+    } catch (error) {
+      if (mine === job) finish({ code: error.code ?? "mic-failed" });
+      return;
+    }
+    if (mine !== job) return;
+    heardAt = clock.performance.now();
+    timer = clock.setTimeout(release, LONGEST_HOLD);
+    become("listening");
+  }
+
+  async function release() {
+    if (state === "starting") return stopRecording({ code: "too-short" });
+    if (state !== "listening") return;
+    if (clock.performance.now() - heardAt < SHORTEST_HOLD) return stopRecording({ code: "too-short" });
+    clock.clearTimeout(timer);
+    const mine = ++job;
+    become("reading");
+    let recorded;
+    try {
+      recorded = await recorder.stop();
+    } catch {
+      if (mine === job) finish({ code: "mic-failed" });
+      return;
+    }
+    if (mine !== job) return;
+    if (!hasSpeech(recorded)) return finish({ code: "silence" });
+    samples = recorded;
+    await send();
+  }
+
+  function stopRecording(message) {
+    recorder.cancel();
+    finish(message);
+  }
+
+  async function send() {
+    const mine = ++job;
+    const started = clock.performance.now();
+    request = new AbortController();
+    const { signal } = request;
+    become("reading");
+    let transcript;
+    try {
+      ({ text: transcript } = await server.transcribe(encodeWav(samples), signal));
+    } catch (error) {
+      if (mine === job) become("failed", { code: error.code ?? "failed", wait: error.wait });
+      return;
+    }
+    if (mine !== job) return;
+    if (!transcript) return finish({ code: "silence" });
+
+    become("writing");
+    let result;
+    try {
+      result = await server.write(transcript, signal);
+    } catch {
+      result = { pieces: [{ type: "text", text: transcript }], asSpoken: true };
+    }
+    if (mine !== job) return;
+    if (!result.pieces.length) return finish({ code: "nothing-to-write" });
+    onPieces(result.pieces);
+    finish({
+      code: result.asSpoken ? "as-spoken" : "done",
+      seconds: (clock.performance.now() - started) / 1000,
+    });
+  }
+
+  return {
+    press,
+    release,
+    /** Esc, Discard, or another key pressed while holding. */
+    cancel() {
+      if (state === "starting" || state === "listening") stopRecording({ code: "cancelled" });
+      else if (state !== "idle") finish({ code: "cancelled" });
+    },
+    retry() {
+      return state === "failed" ? send() : undefined;
+    },
+    get state() {
+      return state;
+    },
+  };
+}

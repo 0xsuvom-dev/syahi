@@ -1,0 +1,49 @@
+# Syahi website and server
+
+The site is in `web/`. This folder holds the small server that hosts it and talks to Groq, so users
+never need a key. For now it runs on your Mac only.
+
+## 1. Install (once)
+
+```sh
+cd ~/Desktop/syahi/server
+npm install
+```
+
+## 2. Load your Groq key (each new Terminal window)
+
+Press Return, paste the key (nothing shows), and press Return again.
+
+```sh
+read -s "GROQ_API_KEY?Groq key: " && export GROQ_API_KEY
+```
+
+## 3. Start
+
+```sh
+npm start
+```
+
+Open <http://localhost:8787> in your browser. Press `Ctrl+C` in Terminal to stop.
+
+Each recording uses one speech and one writing request from your Groq account.
+
+## Checks (no key needed)
+
+```sh
+npm test                # the rules, limits and failures
+npm run check:browser   # the whole thing in Chrome, with a pretend microphone and Groq (Mac only)
+```
+
+## Where things are
+
+| File | Purpose |
+|---|---|
+| `src/api.js` | Checks each request and runs the two jobs: `transcribe` and `write` |
+| `src/groq.js` | Talks to Groq. The only file that uses the key |
+| `src/contracts.js` | Prompts and schema, kept the same as `bench/contracts.py` |
+| `src/usage.js` | Daily limits. Set the numbers in `wrangler.jsonc` |
+| `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
+| `../web/js/recorder.js` | The microphone |
+
+Recordings and text are never saved or logged. The server keeps only today's counts.

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syahi</title>
+  <meta name="description" content="Hold a key, talk, let go. Your words become clean text, tables and flowcharts.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <main id="welcome" hidden>
+    <h1 data-app-name>Syahi</h1>
+    <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
+    <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
+      into text. <span data-app-name>Syahi</span> does not store them.</p>
+    <button id="allow" type="button">Allow the microphone</button>
+    <p id="welcome-status" role="alert"></p>
+  </main>
+
+  <main id="desk" hidden>
+    <h1 data-app-name>Syahi</h1>
+    <article id="letter" aria-label="Letter"></article>
+    <footer>
+      <p id="status" role="status"></p>
+      <button id="talk" type="button" aria-describedby="hint">Hold to talk</button>
+      <button id="retry" type="button" hidden>Retry</button>
+      <button id="discard" type="button" hidden>Discard</button>
+      <p id="hint">Or hold Right Option (Right Alt on Windows). Esc cancels.</p>
+    </footer>
+  </main>
+
+  <noscript>Syahi needs JavaScript to hear you.</noscript>
+</body>
+</html>

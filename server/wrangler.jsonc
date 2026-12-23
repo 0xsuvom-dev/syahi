@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "syahi",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // No request logs. The PRD forbids keeping anything about what people say.
+  "observability": { "enabled": false },
+
+  // The site. Only /api/ addresses run the Worker.
+  "assets": { "directory": "../web", "run_worker_first": ["/api/*"] },
+
+  // Recordings per day (PRD section 6). Groq's free limit is 100 a day for everyone together.
+  "vars": { "DEVICE_LIMIT": 20, "TOTAL_LIMIT": 95 },
+
+  "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }]
+
+  // The Groq key is a secret called GROQ_API_KEY. It is never written in this file.
+}

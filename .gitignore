@@ -8,3 +8,7 @@ __pycache__/
 bench/clips/*
 !bench/clips/.gitkeep
 bench/results/raw/
+
+node_modules/
+.wrangler/
+.dev.vars*
