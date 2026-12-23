@@ -3,6 +3,7 @@
 
 export const PAPERS = ["cream", "ivory", "grey"];
 export const INKS = ["black", "blue", "brown"];
+export const STAMPS = ["postmark", "received", "seal"];
 export const FULL_LENGTH = 3000;
 
 const newId = () => crypto.randomUUID();
@@ -108,6 +109,12 @@ export const replaceBlock = (letter, block) =>
 
 export const setStyle = (letter, change) =>
   ({ ...letter, style: { ...letter.style, ...change }, updatedAt: Date.now() });
+
+/** `kind` is one of STAMPS, or null to take the stamp off. */
+export const setStamp = (letter, kind, date = Date.now()) =>
+  ({ ...letter, stamp: kind && { kind, date }, updatedAt: Date.now() });
+
+export const setDeleted = (letter, deletedAt) => ({ ...letter, deletedAt, updatedAt: Date.now() });
 
 // Reading a letter
 

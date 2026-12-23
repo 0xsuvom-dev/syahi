@@ -1,17 +1,22 @@
 import { APP_NAME } from "./app-info.js";
 import { applyOperations, InvalidEdit } from "./core/chart-edit.js";
 import { createHistory } from "./core/history.js";
+import { fileName, letterText } from "./core/letter-text.js";
 import * as L from "./core/letter.js";
 import { addVoiceInk } from "./core/voice-ink.js";
+import { saveFiles, textFile } from "./files.js";
 import { listenForHold } from "./hold.js";
+import { createHome } from "./home.js";
 import { listenForTyping } from "./keyboard.js";
 import { sentence } from "./messages.js";
 import { createPage } from "./page.js";
 import { askForMicrophone, createRecorder } from "./recorder.js";
 import * as server from "./server.js";
 import { createSession } from "./session.js";
+import { layOutPrint, makePicture, makeStory } from "./sheet.js";
 import { createSounds } from "./sounds.js";
-import { createSaver, openLast } from "./store.js";
+import { drawStamp, STAMP_NAMES } from "./stamps.js";
+import { createSaver, openLast, openLetter, release } from "./store.js";
 import { paintDark, paintMachine, paintPaper } from "./texture.js";
 import { WAV_RATE } from "./wav.js";
 
@@ -63,6 +68,7 @@ const page = createPage({
 });
 const saver = createSaver(() => say("This browser isn't saving your letter. Leave private browsing, or free some space."));
 let history = null;
+let saved = null; // the letter as last handed to the saver
 let rang = false; // the bell rings once a line
 
 const talking = () => ["starting", "listening"].includes(session.state);
@@ -89,15 +95,32 @@ function dress({ paper, ink, voiceInkOn }) {
   find("ink").setAttribute("aria-label", `Ink: ${INK_NAMES[ink]}. Change ink`);
 }
 
+let stamped = null;
+function showStamp(stamp) {
+  if (stamp === stamped) return;
+  stamped = stamp;
+  find("stamp").replaceChildren(...(stamp ? [drawStamp(stamp)] : []));
+  find("stamp").classList.remove("landing");
+}
+
 function refresh() {
   const letter = history.current;
   dress(letter.style);
+  showStamp(letter.stamp);
+  find("stamp-it").setAttribute("aria-label", `Stamp: ${letter.stamp ? STAMP_NAMES[letter.stamp.kind] : "none"}. Change stamp`);
   const length = L.letterLength(letter);
   find("count").textContent = `${length.toLocaleString("en")} / ${L.FULL_LENGTH.toLocaleString("en")}`;
   find("undo").disabled = !history.canUndo;
   find("redo").disabled = !history.canRedo;
-  document.title = L.isBlank(letter) ? APP_NAME : `${L.letterName(letter)} - ${APP_NAME}`;
-  saver.save(letter);
+  nameTab();
+  if (letter !== saved) saver.save(letter);
+  saved = letter;
+}
+
+function nameTab() {
+  const { current } = history;
+  document.title = view === "home" ? `Your letters - ${APP_NAME}`
+    : L.isBlank(current) ? APP_NAME : `${L.letterName(current)} - ${APP_NAME}`;
 }
 
 function change(next, options) {
@@ -154,6 +177,79 @@ function forgetQuestion() {
   asked = null;
 }
 
+// What is on the screen: "letter", "home" or "clean"
+
+let view = "letter";
+const HOME = "#letters"; // so the browser's Back button works
+
+function setView(next) {
+  if (next === view) return;
+  selectBlock(null);
+  page.finish();
+  view = next;
+  document.body.dataset.view = view;
+  const atHome = view === "home";
+  if (atHome && document.body.dataset.lamp === "on") toggleLamp();
+  find("home").hidden = find("home-tools").hidden = !atHome;
+  if ((location.hash === HOME) !== atHome) location.hash = atHome ? HOME : "";
+  nameTab();
+  note("");
+  if (atHome) home.open();
+  else if (!touch) find("keys").focus({ preventScroll: true });
+}
+addEventListener("hashchange", () => {
+  if ((location.hash === HOME) !== (view === "home")) setView(location.hash === HOME ? "home" : "letter");
+});
+
+/** Put another letter in the machine. Undo stays within one letter. */
+function insertLetter(letter) {
+  selectBlock(null);
+  const before = history.current;
+  saver.flush().then(() => { if (before.id !== history.current.id) release(before.id); });
+  history = createHistory(letter);
+  saved = L.isBlank(letter) ? null : letter;
+  dress(letter.style);
+  page.show(letter);
+  page.resize();
+  refresh();
+}
+
+/** A recording belongs to the letter it was started in. */
+function recordingInTheWay() {
+  if (session.state === "idle") return false;
+  if (session.state === "failed") say("Retry or discard your recording first.");
+  return true;
+}
+
+const home = createHome({
+  part: find("home-part"),
+  search: find("search"),
+  list: find("letters"),
+  bin: find("bin"),
+  backup: find("backup"),
+  restore: find("restore"),
+  file: find("backup-file"),
+  hold: touch ? "Hold the button and say something." : "Hold the button and say something, or start a new page.",
+}, {
+  say: note,
+  flush: () => saver.flush(),
+  current: () => history.current,
+  async onOpen(id) {
+    if (id !== history.current.id) {
+      if (recordingInTheWay()) return;
+      const letter = await openLetter(id);
+      if (letter === "elsewhere") return note("That letter is open in another tab.");
+      if (letter === "missing") return home.open();
+      insertLetter(letter);
+      localStorage.setItem("syahi.lastOpen", id);
+    }
+    setView("letter");
+  },
+  /** The open letter was changed here, by binning it or restoring a backup. */
+  onReplaced: (letter) => insertLetter(letter ?? L.createLetter(history.current.style)),
+  busy: recordingInTheWay,
+});
+
 const findBlock = (id) => history.current.blocks.find((block) => block.id === id);
 const selectedChart = () => {
   const block = findBlock(page.selected);
@@ -181,7 +277,10 @@ function exampleBox({ nodes, edges }) {
   return (nodes.find((box) => arrowsFrom(box) === 1) ?? nodes.find((box) => !arrowsFrom(box)) ?? nodes[0]).label;
 }
 
+let forNewPage = false; // the recording was started from the list of letters
+
 function chooseTarget() {
+  forNewPage = view === "home";
   const chart = selectedChart();
   return chart && { chart, previous: asked && { command: asked.command, question: asked.question } };
 }
@@ -261,6 +360,9 @@ const session = createSession({
   onEdit: editChart,
   onPieces(pieces, { words, samples }) {
     const inked = addVoiceInk(pieces, words, samples, WAV_RATE);
+    if (forNewPage) insertLetter(L.createLetter(history.current.style));
+    forNewPage = false;
+    setView("letter");
     change(L.addPieces(history.current, inked), { animate: true });
   },
 });
@@ -277,11 +379,31 @@ function toggleLamp() {
   find("lamp").setAttribute("aria-pressed", lit);
 }
 
-on("new", () => {
-  if (L.isBlank(history.current)) return note("This page is already new.");
-  quietly("feed");
-  change(L.createLetter(history.current.style));
-  note("New page. Your last letter is saved, and Undo goes back to it.");
+function newPage() {
+  if (recordingInTheWay()) return;
+  const blank = L.isBlank(history.current);
+  if (blank && view === "letter") return note("This page is already new.");
+  if (!blank) {
+    quietly("feed");
+    insertLetter(L.createLetter(history.current.style));
+  }
+  setView("letter");
+  note(blank ? "" : "New page. Your last letter is in Your letters.");
+}
+on("new", newPage);
+on("home-new", newPage);
+on("open-home", () => setView("home"));
+on("stamp-it", () => {
+  const kinds = [null, ...L.STAMPS];
+  const kind = next(kinds, history.current.stamp?.kind ?? null);
+  selectBlock(null);
+  history.change(L.setStamp(history.current, kind));
+  refresh();
+  note(kind ? `${STAMP_NAMES[kind]}.` : "No stamp.");
+  if (!kind) return;
+  page.showTop();
+  find("stamp").classList.add("landing");
+  quietly("return", 0.8);
 });
 on("paper", () => {
   const paper = next(L.PAPERS, history.current.style.paper);
@@ -303,6 +425,78 @@ on("voice", () => {
 });
 on("lamp", toggleLamp);
 on("settings", () => find("options").showModal());
+
+// Saving and copying
+
+const copies = find("copies");
+const pictures = (name, blobs) =>
+  blobs.map((blob, i) => ({ name: `${name}${blobs.length > 1 ? `-${i + 1}` : ""}.png`, blob }));
+const KEEP = {
+  async copy(letter) {
+    await navigator.clipboard.writeText(letterText(letter));
+    return "Copied.";
+  },
+  picture: async (letter) => keep(pictures(fileName(letter), await makePicture(letter, copies))),
+  story: async (letter) => keep(pictures(`${fileName(letter)}-story`, await makeStory(letter, copies))),
+  text: (letter) => keep([textFile(`${fileName(letter)}.md`, `${letterText(letter, { markdown: true })}\n`)]),
+  pdf() {
+    print();
+    return "";
+  },
+  clean() {
+    setView("clean");
+    find("announce").textContent = "Clean view. Press Escape to bring the controls back.";
+    return "";
+  },
+};
+async function keep(files) {
+  const how = await saveFiles(files);
+  if (how === "cancelled") return "";
+  if (how === "shared") return "Done.";
+  return files.length > 1 ? `Saved ${files.length} pictures to your downloads.` : `Saved ${files[0].name} to your downloads.`;
+}
+
+on("keep", () => {
+  if (L.isBlank(history.current)) return note("Write something first.");
+  find("keeping").returnValue = "";
+  find("keeping").showModal();
+});
+find("keeping").addEventListener("close", async () => {
+  const action = KEEP[find("keeping").returnValue];
+  if (!action) return;
+  page.finish();
+  selectBlock(null);
+  note("Saving…");
+  await new Promise((resolve) => setTimeout(resolve, 30)); // let the window close first
+  try {
+    note(await action(history.current));
+  } catch (error) {
+    console.error(error.name); // never the letter
+    note("That didn't work. Try again, or pick another way to save.");
+  }
+});
+
+// Also covers Cmd+P. The tab's name becomes the PDF's name.
+addEventListener("beforeprint", () => {
+  if (!history || L.isBlank(history.current)) return;
+  layOutPrint(history.current, copies);
+  document.title = fileName(history.current);
+});
+addEventListener("afterprint", () => {
+  copies.replaceChildren();
+  if (history) nameTab();
+});
+
+// Leaving clean view. Listening first means the tap does nothing else.
+const leaveClean = (event) => {
+  if (view !== "clean" || (event.type === "keydown" && event.key !== "Escape")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setView("letter");
+};
+document.addEventListener("click", leaveClean, true);
+document.addEventListener("keydown", leaveClean, true);
+
 on("undo", undo);
 on("redo", redo);
 
@@ -347,8 +541,9 @@ async function openDesk() {
     dress(history.current.style);
     page.resize();
   });
-  listenForHold(find("talk"), session);
+  listenForHold(find("talk"), { ...session, press: () => { if (view !== "clean") session.press(); } });
   listenForTyping(find("keys"), {
+    isActive: () => view === "letter",
     onText: type,
     onBackspace: backspace,
     onUndo: undo,
@@ -360,6 +555,7 @@ async function openDesk() {
     hasSelection: () => Boolean(page.selected),
   });
   if (!touch) find("keys").focus({ preventScroll: true });
+  if (location.hash === HOME) setView("home");
   document.body.dataset.ready = "yes";
 }
 

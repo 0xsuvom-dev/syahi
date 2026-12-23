@@ -1,60 +1,15 @@
 // The letter on the paper: draws the blocks, types new ones out, rolls the paper and moves the capsule.
 
+import { addWord, createView, updateWords, wordsOf } from "./blocks.js";
 import { changeChart, drawChart } from "./chart.js";
-import { describeBlock } from "./core/letter.js";
-import { seeded } from "./core/random.js";
-import { inkFor } from "./core/voice-ink.js";
+import { element } from "./dom.js";
 import { PAPER_REPEAT } from "./texture.js";
 
-const UNEVEN = 6; // how many slightly different ways a letter can sit; see .v0 to .v5 in style.css
 const FASTEST_READ = 45; // letters a second when typing out a dictation
 const LONGEST_TYPING = 5; // seconds, however long the dictation is
 const TYPING_ENDS = 1100; // milliseconds after the last letter, when the paper relaxes
 const FADED = 0.18; // share of the page, at the top, where the letter has faded away
 const NEAR_EDGE = 80; // pixels left on the line when the bell rings
-
-function element(name, className, text) {
-  const node = document.createElement(name);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text; // never innerHTML: the text comes from speech
-  return node;
-}
-
-/** One word, a span for each letter, so each can sit a little differently. */
-function wordSpan({ text, struck = [], level = null }, seed) {
-  const random = seeded(seed);
-  const node = element("span", "word");
-  if (level !== null) { // style.css uses these only while voice ink is on
-    const { strength, outline } = inkFor(level);
-    node.classList.add("voiced");
-    node.style.setProperty("--level-strength", `${strength}%`);
-    node.style.setProperty("--level-outline", `${outline}px`);
-  }
-  [...text].forEach((letter, i) => {
-    const crossed = struck.includes(i) ? " struck" : "";
-    node.append(element("span", `v${Math.floor(random() * UNEVEN)}${crossed}`, letter));
-  });
-  return node;
-}
-
-function tableView({ columns, rows }) {
-  const table = element("table");
-  const line = (cells, name, i) => {
-    const row = element("tr");
-    row.style.setProperty("--wait", `${i * 170}ms`);
-    for (const text of cells) {
-      const cell = element(name);
-      if (name === "th") cell.scope = "col";
-      cell.append(element("span", "", text));
-      row.append(cell);
-    }
-    return row;
-  };
-  const head = table.createTHead();
-  head.append(line(columns, "th", 0));
-  table.createTBody().append(...rows.map((cells, i) => line(cells, "td", i + 1)));
-  return { content: table, duration: (rows.length + 1) * 170 + 400 };
-}
 
 /** @param on.strike called for each letter typed out. @param on.feed called when the paper rolls up. */
 export function createPage({ roll, letter: letterNode, texture, capsule, guide, dark }, on) {
@@ -149,63 +104,6 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
 
   // Blocks
 
-  function createView(block) {
-    const node = element("div", `block ${block.type}`);
-    node.dataset.id = block.id;
-    const view = { block, node, ink: null, words: [], spans: [], duration: 0 };
-    if (block.type === "text" || block.type === "title") {
-      view.ink = element(block.type === "title" ? "h2" : "p", "ink");
-      if (block.type === "text") { // read whole words aloud, not one letter at a time
-        view.ink.ariaHidden = "true";
-        view.spoken = element("p", "spoken");
-        node.append(view.spoken);
-      }
-      node.append(view.ink);
-    } else if (block.type === "table") {
-      const { content, duration } = tableView(block);
-      node.append(content);
-      view.duration = duration;
-    } else {
-      if (block.title) node.append(element("p", "chart-title", block.title));
-      view.chart = drawChart(block);
-      node.append(view.chart.drawing);
-      view.duration = view.chart.duration;
-    }
-    return view;
-  }
-
-  const wordsOf = (block) => (block.type === "title"
-    ? block.text.split(/\s+/).map((text) => ({ text })) : block.words);
-
-  const addWord = (view, word) => {
-    if (view.spans.length) {
-      // A pause is one wide space, so copied text never has extra spaces or line breaks.
-      const pause = word.pauseBefore ?? "none";
-      view.ink.append(pause === "none" ? " " : element("span", `gap ${pause}`, " "));
-    }
-    const span = wordSpan(word, `${view.block.id}:${view.spans.length}`);
-    view.ink.append(span);
-    view.spans.push(span);
-    view.words.push(word);
-    return span;
-  };
-
-  /** Bring a paragraph up to date, touching only the words that changed. */
-  function updateWords(view) {
-    const words = wordsOf(view.block);
-    let same = 0;
-    while (same < view.words.length && view.words[same] === words[same]) same++;
-    if (caret.parentNode === view.ink) caret.remove();
-    while (view.spans.length > same) {
-      const span = view.spans.pop();
-      if (view.spans.length) span.previousSibling.remove(); // the space before it
-      span.remove();
-    }
-    view.words.length = same;
-    for (const word of words.slice(same)) addWord(view, word);
-    if (view.spoken) view.spoken.textContent = describeBlock(view.block);
-  }
-
   /** Redraw an edited flowchart, moving only what changed. */
   function updateChart(view) {
     view.change?.finish();
@@ -234,7 +132,10 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
       } else if (view.block !== block) {
         view.block = block;
         if (view.chart) updateChart(view);
-        else updateWords(view);
+        else {
+          if (caret.parentNode === view.ink) caret.remove();
+          updateWords(view);
+        }
       }
       const next = before ? before.node.nextSibling : letterNode.firstChild;
       if (view.node !== next) letterNode.insertBefore(view.node, next);
@@ -391,6 +292,12 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
     scrollBy(pages) {
       cancelAnimationFrame(rolling);
       roll.scrollBy({ top: pages * roll.clientHeight * 0.6, behavior: reduced.matches ? "auto" : "smooth" });
+    },
+    /** Roll back to the first line, where the stamp is. */
+    showTop() {
+      playing?.finish();
+      cancelAnimationFrame(rolling);
+      roll.scrollTo({ top: 0, behavior: reduced.matches ? "auto" : "smooth" });
     },
     /** After the window or the fonts change. */
     resize() {

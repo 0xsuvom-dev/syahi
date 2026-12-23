@@ -12,6 +12,7 @@ export function listenForHold(button, { press, release, cancel }) {
       if (cancel()) event.preventDefault(); // so the same press doesn't also leave the flowchart
       return;
     }
+    if (event.target.matches?.("input")) return; // Right Option types accents in the search line
     if (isTalkKey(event)) {
       event.preventDefault();
       if (keyDown || event.repeat) return;

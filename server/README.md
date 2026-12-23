@@ -33,6 +33,7 @@ Each recording uses one speech and one writing request from your Groq account.
 ```sh
 npm test                # the rules, limits and failures
 npm run check:browser   # the whole thing in Chrome, with a pretend microphone and Groq (Mac only)
+npm run check:letters   # letters, stamps, saving and backups in real Chrome, no key needed
 ```
 
 ## Where things are

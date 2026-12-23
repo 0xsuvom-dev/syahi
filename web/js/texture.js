@@ -41,9 +41,9 @@ function drawStains(context, width, height, cell, strength, random) {
   context.drawImage(small, 0, 0.5, columns, rows, 0, 0, columns * cell, rows * tall);
 }
 
-export function paintPaper(canvas, paper) {
-  const scale = sharpness();
-  const width = innerWidth * scale;
+/** One stretch of paper, `across` pixels wide, that can be repeated downwards without a seam. */
+function paperStrip(paper, across, scale) {
+  const width = across * scale;
   const repeat = PAPER_REPEAT * scale;
   const random = seeded(`paper ${paper}`);
   const strip = canvasOf(width, repeat);
@@ -57,7 +57,7 @@ export function paintPaper(canvas, paper) {
   context.fillStyle = context.createPattern(speckle(256, 256, 20, random), "repeat");
   context.fillRect(0, 0, width, repeat);
 
-  const area = (innerWidth * PAPER_REPEAT) / 1000;
+  const area = (across * PAPER_REPEAT) / 1000;
   const place = () => [random() * width, random() * repeat];
   const twice = (y, draw) => [0, y > repeat / 2 ? -repeat : repeat].forEach((shift) => {
     context.save();
@@ -90,8 +90,22 @@ export function paintPaper(canvas, paper) {
     });
   }
 
+  return strip;
+}
+
+/** The paper for a saved copy, with its red margin lines. `context` is already scaled by `scale`. */
+export function paintSheet(context, { paper, width, height, scale, margin, shift = 0 }) {
+  const strip = paperStrip(paper, width, scale);
+  for (let y = -(shift % PAPER_REPEAT); y < height; y += PAPER_REPEAT) context.drawImage(strip, 0, y, width, PAPER_REPEAT);
+  context.fillStyle = "rgb(176 58 46 / .34)";
+  for (const x of [margin, margin + 4]) context.fillRect(x, 0, 1, height);
+}
+
+export function paintPaper(canvas, paper) {
+  const scale = sharpness();
+  const strip = paperStrip(paper, innerWidth, scale);
   canvas.width = strip.width;
-  canvas.height = Math.ceil(innerHeight * scale + repeat);
+  canvas.height = Math.ceil(innerHeight * scale + strip.height);
   const page = canvas.getContext("2d");
   for (let y = 0; y < canvas.height; y += strip.height) page.drawImage(strip, 0, y);
   canvas.style.height = `${canvas.height / scale}px`;

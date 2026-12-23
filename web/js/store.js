@@ -10,12 +10,28 @@ const done = (request) => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+/**
+ * Each record is { id, letter, version, unsent }. The last two are for syncing (PRD 4.9): the version
+ * the account last had, 0 for never, and whether this device has changes it hasn't sent.
+ */
 let database = null;
 function openDatabase() {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open("syahi", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("letters", { keyPath: "id" });
-    request.onsuccess = () => resolve(request.result);
+    const request = indexedDB.open("syahi", 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (!oldVersion) return request.result.createObjectStore("letters", { keyPath: "id" });
+      const cursor = request.transaction.objectStore("letters").openCursor(); // version 1 kept bare letters
+      cursor.onsuccess = () => {
+        const at = cursor.result;
+        if (!at) return;
+        at.update({ id: at.value.id, letter: at.value, version: 0, unsent: true });
+        at.continue();
+      };
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   });
   return database;
@@ -24,30 +40,86 @@ function openDatabase() {
 const letters = async (mode) =>
   (await openDatabase()).transaction("letters", mode).objectStore("letters");
 
+const versions = new Map(); // of letters already read or saved here
+async function put(store, letter) {
+  const { id } = letter;
+  // Reading first would take a second step, which a closing tab may not live to finish.
+  if (!versions.has(id)) versions.set(id, (await done(store.get(id)))?.version ?? 0);
+  const version = versions.get(id);
+  if (isBlank(letter) && !version) return done(store.delete(id));
+  return done(store.put({ id, letter, version, unsent: true }));
+}
+
 /**
  * Only one tab may write a letter, or the older tab would overwrite the newer one's work.
  * The browser frees the claim when the tab closes.
  */
-const claimed = new Map();
+const claimed = new Map(); // id -> { held, release }
 function claim(id) {
   if (!navigator.locks) return true;
   if (!claimed.has(id)) {
-    claimed.set(id, new Promise((resolve) => {
+    let release;
+    const until = new Promise((resolve) => { release = resolve; });
+    const held = new Promise((resolve) => {
       navigator.locks.request(`syahi.${id}`, { ifAvailable: true }, (lock) => {
         resolve(Boolean(lock));
-        return lock ? new Promise(() => {}) : undefined; // held until the tab closes
+        if (!lock) claimed.delete(id); // so it can be tried again
+        return lock ? until : undefined;
       });
-    }));
+    });
+    claimed.set(id, { held, release });
   }
-  return claimed.get(id);
+  return claimed.get(id).held;
+}
+
+/** Let another tab have the letter. */
+export function release(id) {
+  claimed.get(id)?.release();
+  claimed.delete(id);
+}
+
+/** Returns the letter, "missing", or "elsewhere" if another tab has it. */
+export async function openLetter(id) {
+  if (!(await claim(id))) return "elsewhere";
+  const record = await done((await letters("readonly")).get(id));
+  if (record && !record.letter.deletedAt) {
+    versions.set(id, record.version);
+    return record.letter;
+  }
+  release(id);
+  return "missing";
 }
 
 /** The letter that was open last, unless another tab has it. */
 export async function openLast() {
   const id = localStorage.getItem(LAST_OPEN);
-  if (!id) return null;
-  const letter = await done((await letters("readonly")).get(id));
-  return letter && !letter.deletedAt && (await claim(id)) ? letter : null;
+  const letter = id ? await openLetter(id) : null;
+  return typeof letter === "string" ? null : letter;
+}
+
+/** Every saved letter, including those in the bin. */
+export const allLetters = async () =>
+  (await done((await letters("readonly")).getAll())).map(({ letter }) => letter);
+
+/** Save letters at once, all or none. */
+export async function saveLetters(list) {
+  const store = await letters("readwrite");
+  await Promise.all(list.map((letter) => put(store, letter)));
+}
+
+/** Change a letter that isn't open here. Returns false if another tab has it. */
+export async function changeLetter(id, change) {
+  if (!(await claim(id))) return false;
+  const store = await letters("readwrite");
+  const record = await done(store.get(id));
+  if (record) await put(store, change(record.letter));
+  release(id);
+  return true;
+}
+
+export async function eraseLetters(ids) {
+  const store = await letters("readwrite");
+  await Promise.all(ids.map((id) => done(store.delete(id))));
 }
 
 /** Saves shortly after each change, and at once when the page is hidden or closed. */
@@ -64,7 +136,7 @@ export function createSaver(onProblem) {
       const store = await letters("readwrite");
       await Promise.all(batch.map((letter) => {
         claim(letter.id);
-        return done(isBlank(letter) ? store.delete(letter.id) : store.put(letter));
+        return put(store, letter);
       }));
     } catch (error) {
       onProblem(error);

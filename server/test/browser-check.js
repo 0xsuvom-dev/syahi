@@ -3,32 +3,17 @@
 // SCREENSHOTS=folder saves pictures along the way.
 
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { wavSeconds } from "../src/wav.js";
+import { finish, folder, openChrome, openPage, presser, startServer, step, until, wait, whenStuck } from "./chrome.js";
 
-const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const KEY = "gsk-browser-check-secret";
 const PORT = 8799;
 const SITE = `http://localhost:${PORT}`;
 const SAID = "kal milte hain";
-const folder = mkdtempSync(join(tmpdir(), "syahi-check-"));
-const processes = [];
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-let describe = async () => "";
-
-async function until(what, check, limit = 5_000) {
-  for (const end = Date.now() + limit; Date.now() < end; await wait(50)) {
-    const value = await check();
-    if (value) return value;
-  }
-  throw new Error(`Timed out waiting for ${what}. ${await describe()}`);
-}
-
 // Pretend Groq
 const heard = [];
 const asked = [];
@@ -66,64 +51,18 @@ const groq = createServer(async (request, response) => {
   response.end(JSON.stringify(reply));
 });
 
-function run(command, args, options) {
-  const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], detached: true, ...options });
-  processes.push(child);
-  child.output = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { child.output += data; });
-  return child;
-}
-
-/** A very small client for Chrome's DevTools protocol. */
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-  let id = 0;
-  const waiting = new Map();
-  const problems = [];
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    waiting.get(message.id)?.(message);
-    if (message.method === "Runtime.exceptionThrown") problems.push(message.params.exceptionDetails);
-    if (message.method === "Log.entryAdded" && message.params.entry.source === "security") {
-      problems.push(message.params.entry.text);
-    }
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    waiting.set(++id, ({ error, result }) => (error ? reject(new Error(error.message)) : resolve(result)));
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const read = async (expression) => (await send("Runtime.evaluate",
-    { expression, returnByValue: true, awaitPromise: true })).result.value;
-  return { send, read, problems, close: () => socket.close() };
-}
-
 async function check() {
   await new Promise((resolve) => groq.listen(0, "127.0.0.1", resolve));
-  const server = run("npx", ["wrangler", "dev", "--port", String(PORT), "--persist-to", join(folder, "state"),
-    "--var", "DEVICE_LIMIT:6"], {
-    env: { ...process.env, CLOUDFLARE_INCLUDE_PROCESS_ENV: "true", GROQ_API_KEY: KEY,
-      GROQ_URL: `http://127.0.0.1:${groq.address().port}` },
-  });
-  await until("the server", () => fetch(SITE).then((r) => r.ok, () => false), 30_000)
-    .catch((error) => { throw new Error(`${error.message}\n${server.output}`); });
+  const server = await startServer(PORT, ["--var", "DEVICE_LIMIT:7"],
+    { GROQ_API_KEY: KEY, GROQ_URL: `http://127.0.0.1:${groq.address().port}` });
 
   // The pretend microphone plays the Mac's built-in voice, over and over.
   execFileSync("say", ["-o", join(folder, "mic.wav"), "--file-format=WAVE", "--data-format=LEI16@16000",
     "one two three four five six seven eight nine ten eleven twelve"]);
-  const openChrome = () => run(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(folder, "chrome")}`,
-    "--no-first-run", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+  const MIC = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
     `--use-file-for-fake-audio-capture=${join(folder, "mic.wav")}`,
-    "--disable-features=AudioServiceSandbox", // otherwise Chrome can't read that file
-    "--window-size=1280,860", "about:blank"]);
-  async function openPage(chrome) {
-    const port = await until("Chrome", () => chrome.output.match(/DevTools listening on ws:\/\/[^:]+:(\d+)/)?.[1], 15_000);
-    const [tab] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
-    const page = await connect(tab.webSocketDebuggerUrl);
-    for (const area of ["Runtime", "Log", "Page", "Network"]) await page.send(`${area}.enable`);
-    return page;
-  }
-  let chrome = openChrome();
+    "--disable-features=AudioServiceSandbox"]; // otherwise Chrome can't read that file
+  let chrome = openChrome("chrome", MIC);
   let page = await openPage(chrome);
   const picture = async (name) => {
     if (!process.env.SCREENSHOTS) return;
@@ -133,8 +72,8 @@ async function check() {
 
   const status = () => page.read("document.getElementById('status').textContent");
   const state = () => page.read("document.body.dataset.state");
-  describe = async () => `Page: ${await state()} "${await status()}"\nProblems: ${JSON.stringify(page.problems)}\n`
-    + `Server: ${server.output.slice(-1500)}`;
+  whenStuck(async () => `Page: ${await state()} "${await status()}"\nProblems: ${JSON.stringify(page.problems)}\n`
+    + `Server: ${server.output.slice(-1500)}`);
   const letter = () => page.read(`[...document.querySelectorAll("#letter .ink, #letter table, #letter svg")]
     .map((n) => n.getAttribute("aria-label") ?? n.innerText).join("\\n")`);
   const typedOut = () => until("the typing to finish",
@@ -153,16 +92,9 @@ async function check() {
     await key("keyUp", "AltRight");
     return highest;
   }
-  async function press(name, code = name, modifiers = 0) {
-    const text = modifiers ? undefined : name === "Enter" ? "\r" : name.length === 1 ? name : undefined;
-    const virtual = { Backspace: 8, Enter: 13, Escape: 27, ArrowUp: 38, ",": 188, ".": 190 }[name] ?? name.toUpperCase().charCodeAt(0);
-    const about = { key: name, code, modifiers, windowsVirtualKeyCode: virtual };
-    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...about });
-    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...about });
-  }
+  const press = (...about) => presser(page)(...about);
   const typeKeys = async (text) => { for (const each of text) await press(each); };
   const ready = () => until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
-  const step = (name) => console.log(`ok  ${name}`);
 
   await page.send("Page.navigate", { url: SITE });
   await until("the welcome", () => page.read("!document.getElementById('welcome')?.hidden && document.readyState === 'complete'"));
@@ -282,12 +214,26 @@ async function check() {
   const gap = await page.read(`document.getElementById("rod").getBoundingClientRect().top
     - [...document.querySelectorAll("#letter .block")].at(-1).getBoundingClientRect().bottom`);
   assert.ok(gap > 0 && gap < 120, `the last block is ${gap}px above the rod`);
+  const blocksBefore = await page.read("document.querySelectorAll('#letter .block').length");
+  await click("open-home");
+  await until("the list", () => page.read("document.querySelectorAll('#letters li').length === 1"));
+  await holdKey();
+  await until("text on a new page", async () => (await status()).startsWith("Typed in"));
+  await typedOut();
+  assert.equal(await page.read("document.body.dataset.view"), "letter");
+  const blocksNow = await page.read("document.querySelectorAll('#letter .block').length");
+  assert.ok(blocksNow === 4 && blocksBefore > 4, `${blocksBefore} blocks, then ${blocksNow}`);
+  step("talking on the list of letters starts a new page");
   await holdKey();
   await until("the limit message", async () => (await status()).startsWith("You've used today's recordings"));
-  assert.equal(heard.length, 6);
+  assert.equal(heard.length, 7);
   step("the daily limit is counted by the real storage and explained");
 
   // Typing by hand
+  const full = await letter();
+  await click("new");
+  assert.equal(await letter(), full, "a recording waiting for Retry keeps its letter");
+  await click("discard");
   await click("new");
   assert.equal(await letter(), "");
   await typeKeys("Dear June,");
@@ -364,7 +310,7 @@ async function check() {
   assert.deepEqual(page.problems, []);
   await page.send("Browser.close").catch(() => {});
   await until("Chrome to close", () => chrome.exitCode !== null || chrome.signalCode !== null);
-  chrome = openChrome();
+  chrome = openChrome("chrome", MIC);
   page = await openPage(chrome);
   await page.send("Page.navigate", { url: SITE });
   await ready();
@@ -381,10 +327,10 @@ async function check() {
     const words = said.map(([text, level, pauseBefore = "none"]) => ({ text, level, pauseBefore, struck: [] }));
     const letter = { schemaVersion: 1, id: "voice", createdAt: 1, updatedAt: 1, deletedAt: null, stamp: null,
       style: { paper: "cream", ink: "black", voiceInkOn: true }, blocks: [{ id: "b", type: "text", words }] };
-    const open = indexedDB.open("syahi", 1);
+    const open = indexedDB.open("syahi");
     await new Promise((done) => { open.onsuccess = done; });
     const saving = open.result.transaction("letters", "readwrite");
-    saving.objectStore("letters").put(letter);
+    saving.objectStore("letters").put({ id: "voice", letter, version: 0, unsent: true });
     await new Promise((done) => { saving.oncomplete = done; });
     localStorage.setItem("syahi.lastOpen", "voice");
   })()`);
@@ -439,21 +385,4 @@ async function check() {
   page.close();
 }
 
-let failed = !existsSync(CHROME);
-if (failed) console.error(`Chrome not found at ${CHROME}. Set CHROME to its location.`);
-else {
-  try {
-    await check();
-    console.log("\nEverything works in Chrome.");
-  } catch (error) {
-    failed = true;
-    console.error(error);
-  }
-}
-for (const child of processes) {
-  try { process.kill(-child.pid); } catch { /* already gone */ }
-}
-groq.close();
-await wait(500);
-rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-process.exit(failed ? 1 : 0);
+await finish(check, "Everything works in Chrome.", () => groq.close());

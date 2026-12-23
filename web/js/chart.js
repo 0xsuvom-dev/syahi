@@ -5,16 +5,10 @@ import { layoutChart } from "./core/chart-layout.js";
 import { describeBlock } from "./core/letter.js";
 import { arrowHead, outline, wobblyLine } from "./core/pencil.js";
 import { seeded } from "./core/random.js";
+import { svg } from "./dom.js";
 
 const LINE = 20;
 const GLIDE = 420; // milliseconds
-
-function svg(name, attributes, ...children) {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-  node.append(...children);
-  return node;
-}
 
 const pencil = (path) => svg("path", { pathLength: 1, d: path });
 const delay = (node, time) => node.style.setProperty("--wait", `${Math.round(time)}ms`);

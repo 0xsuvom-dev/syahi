@@ -5,6 +5,7 @@ const FILLER = "  "; // phones report Backspace only when there is something to 
 /**
  * onText(text), onBackspace(), onUndo(), onRedo(), onMove(-1 or 1),
  * onScroll(-1 or 1), onDelete(), onLeave().
+ * `isActive()` says whether the letter is on the screen.
  * `hasSelection()` says whether a block is selected, which changes what Backspace does.
  */
 export function listenForTyping(box, handlers) {
@@ -35,6 +36,7 @@ export function listenForTyping(box, handlers) {
   box.addEventListener("input", () => { if (!composing) reset(); });
 
   addEventListener("keydown", (event) => {
+    if (!handlers.isActive()) return;
     if (composing || event.defaultPrevented || document.querySelector("dialog[open]")) return;
     const { key } = event;
     if ((event.metaKey || event.ctrlKey) && !event.altKey) {
