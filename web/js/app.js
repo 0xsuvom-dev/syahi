@@ -1,6 +1,7 @@
 import { APP_NAME } from "./app-info.js";
 import { applyOperations, InvalidEdit } from "./core/chart-edit.js";
 import { understand } from "./core/common-sense.js";
+import { createExample } from "./core/example.js";
 import { createHistory } from "./core/history.js";
 import { fileName, letterText } from "./core/letter-text.js";
 import * as L from "./core/letter.js";
@@ -17,7 +18,7 @@ import { createSession } from "./session.js";
 import { layOutPrint, makePicture, makeStory } from "./sheet.js";
 import { createSounds } from "./sounds.js";
 import { drawStamp, STAMP_NAMES } from "./stamps.js";
-import { createSaver, openLast, openLetter, release, rememberOpen, useAccount, wipe } from "./store.js";
+import { allLetters, createSaver, openLast, openLetter, release, rememberOpen, useAccount, wipe } from "./store.js";
 import { paintDark, paintMachine, paintPaper } from "./texture.js";
 import { WAV_RATE } from "./wav.js";
 
@@ -70,6 +71,9 @@ const page = createPage({
 const saver = createSaver(() => say("This browser isn't saving your letter. Leave private browsing, or free some space."));
 let history = null;
 let saved = null; // the letter as last handed to the saver
+let example = null; // the page a new account sees first. It is saved only if its contents are changed
+const showsExample = () => Boolean(example) && history.current.blocks === example.blocks;
+const clearExample = () => { if (showsExample()) insertLetter(L.createLetter(history.current.style)); };
 let rang = false; // the bell rings once a line
 
 const talking = () => ["starting", "listening"].includes(session.state);
@@ -109,12 +113,12 @@ function refresh() {
   dress(letter.style);
   showStamp(letter.stamp);
   find("stamp-it").setAttribute("aria-label", `Stamp: ${letter.stamp ? STAMP_NAMES[letter.stamp.kind] : "none"}. Change stamp`);
-  const length = L.letterLength(letter);
+  const length = showsExample() ? 0 : L.letterLength(letter);
   find("count").textContent = `${length.toLocaleString("en")} / ${L.FULL_LENGTH.toLocaleString("en")}`;
   find("undo").disabled = !history.canUndo;
   find("redo").disabled = !history.canRedo;
   nameTab();
-  if (letter !== saved) saver.save(letter);
+  if (letter !== saved && !showsExample()) saver.save(letter);
   saved = letter;
 }
 
@@ -145,6 +149,7 @@ const undo = () => travel(history.undo());
 const redo = () => travel(history.redo());
 
 function type(text) {
+  clearExample();
   selectBlock(null);
   history.change(L.typeText(history.current, text), { typing: text.length === 1 && text !== "\n" });
   const { newLine, nearEdge } = page.typed(history.current);
@@ -160,6 +165,7 @@ function type(text) {
 }
 
 function backspace() {
+  clearExample();
   const next = (settings.strike ? L.strikeLast : L.eraseLast)(history.current);
   if (next === history.current) return;
   history.change(next, { typing: true });
@@ -422,7 +428,7 @@ const session = createSession({
   onEdit: editChart,
   onPieces(pieces, { words, samples }) {
     const inked = addVoiceInk(pieces, words, samples, WAV_RATE);
-    if (forNewPage) insertLetter(L.createLetter(history.current.style));
+    if (forNewPage || showsExample()) insertLetter(L.createLetter(history.current.style));
     forNewPage = false;
     setView("letter");
     change(L.addPieces(history.current, inked), { animate: true });
@@ -444,13 +450,14 @@ function toggleLamp() {
 function newPage() {
   if (recordingInTheWay()) return;
   const blank = L.isBlank(history.current);
+  const sample = showsExample();
   if (blank && view === "letter") return note("This page is already new.");
   if (!blank) {
     quietly("feed");
     insertLetter(L.createLetter(history.current.style));
   }
   setView("letter");
-  note(blank ? "" : "New page. Your last letter is in Your letters.");
+  note(blank || sample ? "" : "New page. Your last letter is in Your letters.");
 }
 on("new", newPage);
 on("home-new", newPage);
@@ -675,10 +682,11 @@ async function openDesk() {
   let letter = null;
   try {
     letter = await openLast();
+    if (!letter && !(await allLetters()).length) example = createExample();
   } catch {
     say("This browser isn't saving letters. Leave private browsing to keep them.");
   }
-  history = createHistory(letter ?? L.createLetter());
+  history = createHistory(letter ?? example ?? L.createLetter());
   find("welcome").hidden = true;
   find("desk").hidden = false;
   await document.fonts.ready;

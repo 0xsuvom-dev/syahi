@@ -248,7 +248,7 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 
 1. A button that asks for the microphone, with help if the browser blocks it.
 2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them. The letters you write are saved to your account.
-3. Try one recording.
+3. Try one recording. An account with no letters sees an example page: a line in voice ink, and a table of things to say. It clears at the first word spoken or typed, and is never saved unless its contents are changed.
 
 ### 4.9 Sync and the copy on each device
 

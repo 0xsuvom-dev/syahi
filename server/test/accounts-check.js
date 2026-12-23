@@ -148,6 +148,12 @@ async function check() {
   await picture("welcome");
   await click("allow");
   await until("the page", () => page.read("document.body.dataset.ready === 'yes'"), 10_000);
+  assert.match(await letter(), /^Bas bolo\. LOUD words/);
+  assert.equal(await text("count"), "0 / 3,000");
+  await wait(300);
+  assert.ok(await page.read("document.querySelector('#letter .block').getBoundingClientRect().top > document.getElementById('roll').clientHeight * .3"), "the example is seen whole");
+  await picture("example");
+  await click("paper"); // a new look doesn't make the example a letter of yours
   await holdKey();
   await until("the first words", async () => (await status()).startsWith("Typed in"));
   await until("all of them", async () => (await letter()) === SAYING);
@@ -179,11 +185,16 @@ async function check() {
   await at("/key");
   await click("later");
   await at("/");
-  assert.equal(await letter(), "", "Ravi must not see Asha's letter");
+  assert.match(await letter(), /^Bas bolo/, "Ravi must see the example, not Asha's letter");
   await click("open-home");
   await until("an empty list", () => page.read("document.querySelector('.empty')?.textContent.startsWith('No letters yet')"));
   await click("home-new");
+  await page.send("Page.reload");
+  await wait(300);
+  await until("the example", async () => (await letter())?.startsWith("Bas bolo"), 10_000); // still nothing saved
+  await until("the page", () => page.read("document.body.dataset.ready === 'yes'"));
   for (const each of "Ravi was here") await press(each);
+  assert.equal(await letter(), "Ravi was here", "typing clears the example");
   await wait(500);
   await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", code: "AltRight", key: "Alt" });
   await at("/key"); // no key yet, so talking leads to the guide

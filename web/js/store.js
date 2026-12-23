@@ -43,12 +43,14 @@ async function adoptOldLetters(db) {
     return;
   }
   const records = await done(old.transaction("letters").objectStore("letters").getAll());
-  old.close();
   const saving = db.transaction("letters", "readwrite");
   for (const record of records) { // the oldest version kept bare letters
     saving.objectStore("letters").put(record.letter ? record : { id: record.id, letter: record, version: 0, unsent: true });
   }
   await new Promise((resolve, reject) => { saving.oncomplete = resolve; saving.onabort = () => reject(saving.error); });
+  // Empty it as well as deleting it: a delete can fail, and then the next account would get these too.
+  await done(old.transaction("letters", "readwrite").objectStore("letters").clear());
+  old.close();
   const last = localStorage.getItem("syahi.lastOpen");
   if (last) rememberOpen(last);
   localStorage.removeItem("syahi.lastOpen");

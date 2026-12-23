@@ -294,6 +294,31 @@ async function check() {
   assert.equal(await two.page.read("document.documentElement.scrollWidth"), 390);
   step("the list and the saving window fit a phone");
 
+  // Letters from before there were accounts go to one account only, even if the browser won't delete the old copy
+  await two.page.send("Page.navigate", { url: `${SITE}/icon.svg` });
+  await until("the site", () => two.page.read("location.pathname === '/icon.svg'"));
+  await two.page.read(`(async () => { const open = indexedDB.open("syahi", 2);
+    open.onupgradeneeded = () => open.result.createObjectStore("letters", { keyPath: "id" });
+    await new Promise((done) => { open.onsuccess = done; });
+    const saving = open.result.transaction("letters", "readwrite");
+    saving.objectStore("letters").put(${JSON.stringify({ id: old.id, letter: old, version: 0, unsent: true })});
+    await new Promise((done) => { saving.oncomplete = done; }); open.result.close(); })()`);
+  const { identifier } = await two.page.send("Page.addScriptToEvaluateOnNewDocument", { source: "IDBFactory.prototype.deleteDatabase = () => ({});" });
+  const names = async (email) => {
+    const id = await signInQuietly(two.page, SITE, world.users.get(email) ?? addUser(world, email));
+    await two.page.send("Page.navigate", { url: SITE });
+    await until("the page", () => two.page.read("document.body?.dataset.ready === 'yes'"), 10_000);
+    return two.page.read(`(async () => { const open = indexedDB.open("syahi-${id}"); await new Promise((done) => { open.onsuccess = done; });
+      const all = open.result.transaction("letters").objectStore("letters").getAllKeys(); await new Promise((done) => { all.onsuccess = done; });
+      open.result.close(); return all.result; })()`);
+  };
+  assert.deepEqual(await names("ravi@example.com"), [old.id]);
+  assert.deepEqual(await names("meera@example.com"), []);
+  assert.match(await two.page.read("document.getElementById('letter').innerText"), /Just an example/);
+  await two.picture("phone-example");
+  await two.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  step("letters from before accounts go to one account only, and the next one sees the example");
+
   assert.deepEqual([page.problems, two.page.problems], [[], []]);
 }
 
