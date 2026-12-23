@@ -11,7 +11,7 @@
 5. Ask before adding any dependency that is not listed in section 5.
 6. Write all code and assets from scratch. NOTYPE (github.com/nishant-Tiwari24/notype) inspired the look. Do not copy its code, name, logo, sounds or sample letters. Credit it in the README.
 7. Never print, log or commit an API key, password, session token or server secret.
-8. I know basic Python and am new to APIs, JavaScript, Cloudflare, Supabase and Google Cloud. When you need me to do something, give exact numbered steps.
+8. I know basic Python and am new to APIs, JavaScript, Cloudflare and Supabase. When you need me to do something, give exact numbered steps.
 
 ## 1. Product
 
@@ -49,7 +49,7 @@ The numbers are targets to measure, not claims to publish. Publish only measured
 
 ### Not in this version
 
-Payments, a shared Groq key, two-factor sign-in, sign-in options other than Google and email, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
+Payments, a shared Groq key, two-factor sign-in, sign-in with Google or other services, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
 
 ## 3. Main flows
 
@@ -78,7 +78,7 @@ Only a selected flowchart receives edit commands. The app never guesses whether 
 ### D. A new user's first visit
 
 1. The front page shows what Syahi does as they scroll. Its button says "Start writing".
-2. They choose **Continue with Google**, or sign up with an email address and password and confirm the email.
+2. They sign up with an email address and password, and confirm the email.
 3. They land on the Groq key guide (4.7). They create a free key in a second tab, come back and paste it.
 4. Syahi tests the key and says "Connected".
 5. They allow the microphone and try one recording.
@@ -196,17 +196,16 @@ While recording, a small needle on the capsule follows the microphone level, so 
 
 ### 4.6 Accounts
 
-Supabase Auth handles passwords, Google sign-in, confirmation links and sessions. Our server calls it over plain HTTPS; the page never talks to Supabase and loads no Supabase script.
+Supabase Auth handles passwords, confirmation links and sessions. Our server calls it over plain HTTPS; the page never talks to Supabase and loads no Supabase script.
 
-- **Two ways in:** Continue with Google, or email and password. Both are on one sign-in page, with "Forgot password?" and a way to switch between signing in and signing up.
+- **One way in:** email and password, on one page, with "Forgot password?" and a way to switch between signing in and signing up. Google sign-in may come later (section 12).
 - Sign-up says that users must be 18 or over, and links to a short privacy page.
-- **Google:** through Supabase, with the PKCE flow finished on our server. Ask only for the email address. Identify people by their Supabase user ID, never by email.
+- Identify people by their Supabase user ID, never by email.
 - **Email and password:**
   - The address must be confirmed before the account can be used. Links work once, expire within an hour, and also work when opened on another device.
   - Passwords need at least 10 characters. Allow paste, password managers and a "show" button. Do not demand symbols or capitals.
   - Supabase stores only a bcrypt hash. Our server passes the password on and never stores or logs it.
   - Resetting a password ends every open session.
-- **The same person both ways:** Supabase joins sign-ins that share an email address. Test that someone who signs up first with another person's address, unconfirmed, gains nothing when the real owner arrives.
 - **Sessions:** Supabase's tokens are kept in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Lax`, so no script in the page can read them. The server checks and renews them.
 - Use Supabase's attempt limits. Turn on its IP address forwarding, or every user would look like one visitor, our server, and share one limit. Error messages never reveal whether an email has an account.
 - **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key and sessions at once. Letters in the browser are removed only if the user also ticks that box.
@@ -259,23 +258,22 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 | Speech to text | Groq `whisper-large-v3` | Chosen in milestone 1 over `whisper-large-v3-turbo`: fewer Hinglish mistakes that change the meaning, for about 0.2 s more delay |
 | Writing and edits | Groq `openai/gpt-oss-20b`, strict JSON schema, low reasoning effort | Groq lists it as supporting strict output |
 | Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler`. It also hosts the site | Keeps keys and sessions out of the page |
-| Accounts | Supabase Auth, called from the Worker over HTTPS | Passwords, Google sign-in and reset links are easy to get wrong; this is well tested, and free for up to 50,000 monthly users |
+| Accounts | Supabase Auth, called from the Worker over HTTPS | Passwords and reset links are easy to get wrong; this is well tested, and free for up to 50,000 monthly users |
 | Encrypted keys | One table in Supabase's Postgres database | Same place as the accounts. Row Level Security on, with no access for the page |
-| Email | An email service connected to Supabase as custom SMTP | Supabase's own emails go only to the project's team, 2 an hour. A proper service needs a domain |
+| Email | An email service connected to Supabase as custom SMTP | Supabase's own emails go only to the project's team, 2 an hour. A proper service needs a domain. Needed before inviting anyone; my own address works without it while building |
 | Usage counts | One SQLite-backed Durable Object | Exact daily counts and attempt limits |
-| Server secrets | Cloudflare Worker secrets: the encryption key and Supabase's secret key. Google's client secret is kept in Supabase | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
+| Server secrets | Cloudflare Worker secrets: the encryption key and Supabase's secret key | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
 | Letters | IndexedDB in the user's browser | Letters stay private to the device. Syncing them would mean storing people's writing on our server |
 | Front page motion | CSS scroll-driven animations, with a small script where a browser lacks them; canvas and SVG | No animation library |
 | Benchmarks | Python 3.11+, `requests` | Separate from the site |
 | Tests | Node's built-in test runner; Chrome for a full check | No test framework needed |
 | Fonts | Special Elite (Apache 2.0) for typed text, Courier Prime (OFL) for interface | Bundle both licence files |
 
-Third-party code in the page: none, which also means no other company's script can ever read a key as it is pasted. "Continue with Google" is a plain link, not Google's script. The only npm package is `wrangler`, a development tool.
+Third-party code in the page: none, which also means no other company's script can ever read a key as it is pasted. The only npm package is `wrangler`, a development tool.
 
 **What Supabase's free plan means for us:**
 
 - It pauses a project after a week without activity, which would stop sign-in. I restore it from the dashboard, or pay for Pro if it matters.
-- Google's sign-in screen shows Supabase's project address rather than Syahi's, unless we set up branding or a custom domain.
 - Before each build step, check the current docs at supabase.com/docs. Use the newer publishable and secret keys; the older `anon` and `service_role` keys are being retired in early 2027.
 
 ## 6. Architecture
@@ -311,8 +309,7 @@ A small Cloudflare Worker serves the site and sits between the page and Groq. It
 | `POST /api/transcribe` | the WAV | transcript and word times |
 | `POST /api/write` | transcript | checked pieces, or the raw transcript if writing failed |
 | `POST /api/edit` | chart, transcript, and any previous command and question | operations or a question |
-| `GET /auth/google`, `GET /auth/google/done` | nothing; the reply from Supabase | session cookies |
-| `POST /auth/signup`, `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | success, or a message |
+| `POST /auth/signup`, `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | session cookies on success, or a message |
 | `GET /api/me` | nothing | email, whether a key is connected, its last 4 characters, today's count |
 | `PUT /api/key`, `DELETE /api/key` | the Groq key; nothing | connected or not, never the key |
 | `DELETE /api/me` | a confirmation | success |
@@ -651,7 +648,6 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 | No key connected | Hold to talk opens the key guide |
 | Groq rejects the key (HTTP 401) | "Groq no longer accepts your key." Keep the recording and offer the key guide |
 | Session ended | Keep the recording and the letter, ask the user to sign in, then offer Retry |
-| Google sign-in cancelled or failed | Return to the sign-in page with a short reason |
 | Confirm or reset link expired | Offer to send a new one |
 | Request takes over 20 s | Cancel it and treat it as failed |
 
@@ -667,9 +663,8 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 6. Safari can delete a site's saved data after about a week without a visit. This is another reason for the backup button.
 7. On Windows, Right Alt can also send Ctrl. Do not treat that as another key being pressed.
 8. Signing out stops a session from being renewed, but its current token can work for up to an hour. Deleting an account must also delete the Groq key at once, so that token can do nothing.
-9. Google shows Syahi's name and logo on its sign-in screen only after a brand check, which needs a domain and a privacy page.
-10. Supabase's secret key bypasses all its access rules. Only the Worker may have it.
-11. Losing the encryption key makes every saved Groq key unreadable, and users would have to connect again. Keep a copy in a password manager.
+9. Supabase's secret key bypasses all its access rules. Only the Worker may have it.
+10. Losing the encryption key makes every saved Groq key unreadable, and users would have to connect again. Keep a copy in a password manager.
 
 ## 11. Milestones
 
@@ -720,15 +715,15 @@ Home, search, bin, backup and restore, stamps, copy, saving as picture, story, P
 
 ### Milestone 7: accounts and Groq keys
 
-Supabase, Google sign-in, email and password, sessions, the key guide, encrypted keys, Settings, and moving the AI requests from the shared key to each user's own. Until then, milestones 5 and 6 keep using my key from the Terminal window.
+Supabase, email and password, sessions, the key guide, encrypted keys, Settings, and moving the AI requests from the shared key to each user's own. Until then, milestones 5 and 6 keep using my key from the Terminal window.
 
-I must set up a Supabase project, a Google Cloud project for sign-in, and an email service with a domain. Give me exact steps. Google sign-in and the key guide come first, because they need no domain.
+I must set up a Supabase project now, and an email service with a domain before inviting anyone. Give me exact steps. Build and test with my own address first, which Supabase's built-in emails can reach.
 
 **Done when:**
 - A new user can go from sign-up to their first typed words by following only what is on the site.
 - Two accounts in one browser never see each other's letters or use each other's key.
 - A test saves a marked key, uses every endpoint, causes every kind of error, and then finds the key in no reply, page, log or browser storage, and only encrypted in the database.
-- Tests cover wrong passwords, too many attempts, used and expired links, a forged session, a Google reply that doesn't match the request, a request from another website, a stolen database without the secret, the page's own Supabase access reading nothing, and account deletion.
+- Tests cover wrong passwords, too many attempts, used and expired links, a forged session, a request from another website, a stolen database without the secret, the page's own Supabase access reading nothing, and account deletion.
 - A security review of the sign-in and key code has no serious finding left open.
 
 ### Milestone 8: front page
@@ -743,7 +738,7 @@ Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then w
 
 **Done when:** a friend can open the link, connect their own key and use it without my help.
 
-**Before inviting the 20 users:** ask Groq whether its terms allow this, since its agreement says its services are "not for consumer use" and each user will be agreeing to it. It does let account holders authorise third parties to use their account, and it requires them to be 18 or over.
+**Before inviting the 20 users:** connect the email service and check that confirmation and reset emails reach Gmail and Outlook inboxes, not spam. Also ask Groq whether its terms allow this, since its agreement says its services are "not for consumer use" and each user will be agreeing to it. It does let account holders authorise third parties to use their account, and it requires them to be 18 or over.
 
 The README must include: a demo GIF at the top, the problem in two sentences, the architecture diagram, how word alignment works, measured median and 95th-percentile delay with the test setup, edit accuracy, known limits, privacy, and credit to NOTYPE.
 
@@ -751,4 +746,4 @@ The README must include: a demo GIF at the top, the problem in two sentences, th
 
 **A Mac app.** A shortcut that works from any app, pasting straight into WhatsApp or Notes, and a small status pill at the notch. It would use the same server. The earlier plan for it is in this file's Git history.
 
-**Others:** growing past 20 users, a backup AI provider, letters that sync between devices, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
+**Others:** Google sign-in through Supabase, growing past 20 users, a backup AI provider, letters that sync between devices, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
