@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { handleFront } from "../src/front.js";
+import { handleFront, toHttps } from "../src/front.js";
 import { countDue, nextCount, progress } from "../../web/js/core/pace.js";
 
 test("signed-in people get the writing page at /, everyone else the front page", async () => {
@@ -54,4 +54,11 @@ test("the words for people without JavaScript match the flowchart that is drawn"
   const labels = [...script.slice(script.indexOf("const ORDER"), script.indexOf("const LOUDNESS")).matchAll(/label: "([^"]+)"/g)].map((found) => found[1]);
   assert.equal(labels.length, 6);
   for (const label of labels) assert.ok(words.includes(label), label);
+});
+
+test("an unprotected address always leads to https, except on this computer", () => {
+  const go = (url) => toHttps(new Request(url))?.headers.get("Location") ?? null;
+  assert.equal(go("http://syahi.example.workers.dev/signin?new"), "https://syahi.example.workers.dev/signin?new");
+  assert.equal(go("https://syahi.example.workers.dev/"), null);
+  assert.equal(go("http://localhost:8787/"), null);
 });

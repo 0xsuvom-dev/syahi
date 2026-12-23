@@ -16,6 +16,12 @@ for (const page of pages) {
 assert.match(await pages[0].text(), /Syahi likh degi/);
 step("every page opens, with its security headers");
 
+for (const path of ["/", "/signin?new", "/key", "/write", "/privacy", "/auth/signin"]) {
+  const plain = await fetch(site.replace("https:", "http:") + path, { redirect: "manual" });
+  assert.equal(plain.headers.get("location"), site + path, `http://…${path} stays unprotected`);
+}
+step("http:// always leads to https://");
+
 const me = await get("/api/me");
 assert.equal(me.status, 401);
 assert.equal(me.headers.get("cache-control"), "no-store");

@@ -25,7 +25,7 @@ export async function dripFrom(name, onto) {
     const size = parseFloat(getComputedStyle(name).fontSize);
     const start = name.getBoundingClientRect();
     const room = (onto.getBoundingClientRect().top - start.top - start.height * down) / size;
-    const fall = Math.min(2.5, Math.max(0.2, room - 0.2)); // in heights of the letters
+    const fall = Math.min(2.5, Math.max(0.1, room - (onto.matches("h1") ? 0.42 : 0.2))); // in heights of the letters
     await bead.animate([
       { transform: "scale(0)" }, { transform: "scale(.8, .7)", offset: 0.35 }, { transform: "scale(1, 1.15)", offset: 0.6, easing: "cubic-bezier(.6,0,.9,.6)" },
       { transform: `translateY(${fall}em) scale(.8, 1.3)` },

@@ -33,7 +33,16 @@ async function check() {
       /** As when the reader comes back to the tab. */
       look: () => page.read("document.dispatchEvent(new Event('visibilitychange'))"),
       rows: () => page.read("[...document.querySelectorAll('#letters .row-name')].map((n) => n.textContent)"),
-      saved: () => until("everything to be saved", async () => { await at.look(); await wait(200); return (await at.text("kept-words")) === "Saved to your account."; }, 10_000),
+      /** Twice in a row, because a slow page may still be showing what was true before the last change. */
+      saved() {
+        let times = 0;
+        return until("everything to be saved", async () => {
+          await at.look();
+          await wait(500);
+          times = (await at.text("kept-words")) === "Saved to your account." ? times + 1 : 0;
+          return times === 2;
+        }, 12_000);
+      },
       async picture(name) {
         if (!process.env.SCREENSHOTS) return;
         await wait(300);
@@ -54,14 +63,17 @@ async function check() {
   assert.match(await laptop.letter(), /^Bas bolo/);
   await laptop.type(MARK);
   await until("it to be sent after the pause", () => live().length === 1, 6_000);
+  await laptop.saved(); // a slow browser sends the first letters before the rest are typed
   await phone.open(); // a new device: the letter is there, not the example
   assert.equal(await phone.letter(), MARK);
   step("a letter written in one browser opens in another, signed in to the same account");
 
+  const first = live()[0].version;
   await laptop.type(" one");
-  await until("the change", () => live()[0].version > 1, 6_000);
+  await until("the change", () => live()[0].version > first, 6_000);
+  await laptop.saved();
   await phone.look();
-  await until("it to arrive", async () => (await phone.letter()) === `${MARK} one`);
+  await until("it to arrive", async () => (await phone.letter()) === `${MARK} one`, 10_000); // a note changed in the last 5 seconds waits for 6 more
   assert.equal(await phone.text("status"), "Updated from another device.");
   await phone.picture("updated");
 
@@ -113,8 +125,7 @@ async function check() {
     await until(words, () => laptop.page.read(`[...document.querySelectorAll('#letters button')].some((b) => b.textContent === "${words}")`));
     await laptop.page.read(`[...document.querySelectorAll('#letters button')].find((b) => b.textContent === "${words}").click()`);
   }
-  await laptop.saved();
-  assert.equal(live().length, 2);
+  await until("it to leave the account", () => live().length === 2);
   await wait(4_000); // until the phone has been still for 5 seconds
   await phone.look();
   await until("a clean page", async () => (await phone.letter()) === "", 10_000);

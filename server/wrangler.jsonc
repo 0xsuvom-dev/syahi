@@ -9,8 +9,8 @@
   // No request logs. The PRD forbids keeping anything about what people say.
   "observability": { "enabled": false },
 
-  // The site. Only "/" and the /api/ and /auth/ addresses run the Worker.
-  "assets": { "directory": "../web", "binding": "ASSETS", "run_worker_first": ["/", "/api/*", "/auth/*"] },
+  // The site. Only the pages and the /api/ and /auth/ addresses run the Worker.
+  "assets": { "directory": "../web", "binding": "ASSETS", "run_worker_first": ["/", "/index*", "/signin*", "/key*", "/write*", "/privacy*", "/api/*", "/auth/*"] },
 
   // The most recordings a day for one account, to stop abuse. Groq's own limit is usually reached first.
   "vars": { "DAILY_LIMIT": 200 },

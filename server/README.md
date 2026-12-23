@@ -77,7 +77,7 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | File | Purpose |
 |---|---|
 | `src/api.js` | Every address the page can ask for, and the three AI jobs: `transcribe`, `write` and `edit` |
-| `src/front.js` | Decides what `/` shows: home for people who are signed in, the front page for everyone else |
+| `src/front.js` | Decides what `/` shows: home for people who are signed in, the front page for everyone else. Sends http:// to https:// |
 | `src/accounts.js` | Signing up, in and out, new passwords, connecting a key, deleting an account |
 | `src/session.js` | The sign-in cookies, and who is asking |
 | `src/keys.js` | Saves each user's Groq key, encrypted |

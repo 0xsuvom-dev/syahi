@@ -127,7 +127,7 @@ async function guide(world, name, size) {
     return !drops && await page.read("performance.now() > 13000");
   }, 25_000);
   assert.equal(most, 1, "one drop at a time");
-  assert.ok(over < 9, `drops run over the heading by ${over}`);
+  assert.ok(over < 3, `drops run over the heading by ${over}`);
   assert.equal(await page.read(running), 0, "nothing moves once the drops have fallen");
   step(`${name}: three drops fall from the name, one by one, and then the page is still`);
 

@@ -2,7 +2,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { handleApi } from "./api.js";
-import { handleFront } from "./front.js";
+import { handleFront, toHttps } from "./front.js";
 import { forget, take, used } from "./usage.js";
 
 // One shared instance keeps today's counts.
@@ -20,7 +20,11 @@ export class Usage extends DurableObject {
 
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname === "/") return handleFront(request, env);
+    const secure = toHttps(request);
+    if (secure) return secure;
+    const { pathname } = new URL(request.url);
+    if (pathname === "/") return handleFront(request, env);
+    if (!/^\/(api|auth)\//.test(pathname)) return env.ASSETS.fetch(request);
     const usage = env.USAGE.get(env.USAGE.idFromName("everyone"));
     return handleApi(request, env, usage);
   },
