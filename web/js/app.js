@@ -1,6 +1,7 @@
 import { APP_NAME } from "./app-info.js";
 import { createHistory } from "./core/history.js";
 import * as L from "./core/letter.js";
+import { addVoiceInk } from "./core/voice-ink.js";
 import { listenForHold } from "./hold.js";
 import { listenForTyping } from "./keyboard.js";
 import { sentence } from "./messages.js";
@@ -11,6 +12,7 @@ import { createSession } from "./session.js";
 import { createSounds } from "./sounds.js";
 import { createSaver, openLast } from "./store.js";
 import { paintDark, paintMachine, paintPaper } from "./texture.js";
+import { WAV_RATE } from "./wav.js";
 
 const LAMP_HOLD = 500; // milliseconds
 const PAPER_NAMES = { cream: "Cream", ivory: "Ivory", grey: "Grey" };
@@ -66,7 +68,7 @@ const talking = () => ["starting", "listening"].includes(session.state);
 const quietly = (kind, loudness) => { if (!talking()) sounds.play(kind, loudness); }; // not into the recording
 
 let painted = {};
-function dress({ paper, ink }) {
+function dress({ paper, ink, voiceInkOn }) {
   if (painted.paper !== paper || painted.width !== innerWidth || painted.height !== innerHeight) {
     painted = { paper, width: innerWidth, height: innerHeight };
     root.dataset.paper = paper;
@@ -76,6 +78,12 @@ function dress({ paper, ink }) {
     paintDark(find("dark"), rod);
   }
   root.dataset.ink = ink;
+  const voice = voiceInkOn ? "on" : "off";
+  if (root.dataset.voice !== voice) {
+    root.dataset.voice = voice;
+    find("voice").setAttribute("aria-pressed", voiceInkOn);
+    page.resize(); // pauses take up room, so the lines have moved
+  }
   find("paper").setAttribute("aria-label", `Paper: ${PAPER_NAMES[paper]}. Change paper`);
   find("ink").setAttribute("aria-label", `Ink: ${INK_NAMES[ink]}. Change ink`);
 }
@@ -173,18 +181,24 @@ find("roll").addEventListener("click", ({ target }) => {
 
 // Recording
 
+const needle = find("needle");
+const pointNeedle = (level) => { needle.style.transform = `rotate(${-55 + level * 110}deg)`; };
+pointNeedle(0);
+
 const session = createSession({
-  recorder: createRecorder(),
+  recorder: createRecorder({ onLevel: pointNeedle }),
   server,
   onState(state, message) {
     if (state === "starting") page.finish();
+    if (state !== "listening") pointNeedle(0);
     if (state !== "idle" || message) say(sentence(state, message));
     document.body.dataset.state = state;
     find("retry").hidden = find("discard").hidden = state !== "failed";
     find("talk").hidden = state === "failed";
   },
-  onPieces(pieces) {
-    change(L.addPieces(history.current, pieces), { animate: true });
+  onPieces(pieces, { words, samples }) {
+    const inked = addVoiceInk(pieces, words, samples, WAV_RATE);
+    change(L.addPieces(history.current, inked), { animate: true });
   },
 });
 on("retry", session.retry);
@@ -217,6 +231,12 @@ on("ink", () => {
   history.change(L.setStyle(history.current, { ink }));
   refresh();
   note(`${INK_NAMES[ink]} ink.`);
+});
+on("voice", () => {
+  const voiceInkOn = !history.current.style.voiceInkOn;
+  history.change(L.setStyle(history.current, { voiceInkOn }));
+  refresh();
+  note(voiceInkOn ? "Voice ink on. Louder words are darker." : "Voice ink off. The ink is even.");
 });
 on("lamp", toggleLamp);
 on("settings", () => find("options").showModal());

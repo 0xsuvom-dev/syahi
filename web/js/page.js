@@ -3,6 +3,7 @@
 import { drawChart } from "./chart.js";
 import { describeBlock } from "./core/letter.js";
 import { seeded } from "./core/random.js";
+import { inkFor } from "./core/voice-ink.js";
 import { PAPER_REPEAT } from "./texture.js";
 
 const UNEVEN = 6; // how many slightly different ways a letter can sit; see .v0 to .v5 in style.css
@@ -19,9 +20,15 @@ function element(name, className, text) {
 }
 
 /** One word, a span for each letter, so each can sit a little differently. */
-function wordSpan({ text, struck = [] }, seed) {
+function wordSpan({ text, struck = [], level = null }, seed) {
   const random = seeded(seed);
   const node = element("span", "word");
+  if (level !== null) { // style.css uses these only while voice ink is on
+    const { strength, outline } = inkFor(level);
+    node.classList.add("voiced");
+    node.style.setProperty("--level-strength", `${strength}%`);
+    node.style.setProperty("--level-outline", `${outline}px`);
+  }
   [...text].forEach((letter, i) => {
     const crossed = struck.includes(i) ? " struck" : "";
     node.append(element("span", `v${Math.floor(random() * UNEVEN)}${crossed}`, letter));
@@ -158,7 +165,11 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
     ? block.text.split(/\s+/).map((text) => ({ text })) : block.words);
 
   const addWord = (view, word) => {
-    if (view.spans.length) view.ink.append(" ");
+    if (view.spans.length) {
+      // A pause is one wide space, so copied text never has extra spaces or line breaks.
+      const pause = word.pauseBefore ?? "none";
+      view.ink.append(pause === "none" ? " " : element("span", `gap ${pause}`, " "));
+    }
     const span = wordSpan(word, `${view.block.id}:${view.spans.length}`);
     view.ink.append(span);
     view.spans.push(span);

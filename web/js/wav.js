@@ -29,6 +29,12 @@ export function encodeWav(samples) {
 const SPEECH_LEVEL = 10 ** (-45 / 20); // -45 dB; a quiet room is about -60, talking about -25
 const SPEECH_TIME = 0.2; // seconds
 
+/** Where the capsule's needle points: 0 for a quiet room (-60 dB), 1 for a shout (-10 dB). */
+export function meterLevel(samples) {
+  const power = samples.reduce((sum, value) => sum + value ** 2, 0) / (samples.length || 1);
+  return Math.max(0, Math.min(1, (10 * Math.log10(power + 1e-10) + 60) / 50));
+}
+
 /** True if at least 0.2 s is as loud as speech. Whisper can invent words for silence. */
 export function hasSpeech(samples) {
   const size = WAV_RATE / 50; // 20 ms

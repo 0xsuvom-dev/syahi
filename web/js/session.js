@@ -10,7 +10,8 @@ export const LONGEST_HOLD = 5 * 60 * 1000;
  * States: idle, starting (microphone opening), listening, reading (speech to text), writing,
  * failed (the recording is kept for Retry).
  *
- * onState(state, message) is called on every change, onPieces(pieces) when text is ready.
+ * onState(state, message) is called on every change, onPieces(pieces, { words, samples }) when text is
+ * ready, with the spoken words' times and the sound, for voice ink.
  * A message is a code that messages.js turns into a sentence.
  */
 export function createSession({ recorder, server, onState, onPieces, clock = globalThis }) {
@@ -83,8 +84,9 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     const { signal } = request;
     become("reading");
     let transcript;
+    let words;
     try {
-      ({ text: transcript } = await server.transcribe(encodeWav(samples), signal));
+      ({ text: transcript, words } = await server.transcribe(encodeWav(samples), signal));
     } catch (error) {
       if (mine === job) become("failed", { code: error.code ?? "failed", wait: error.wait });
       return;
@@ -101,7 +103,7 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     }
     if (mine !== job) return;
     if (!result.pieces.length) return finish({ code: "nothing-to-write" });
-    onPieces(result.pieces);
+    onPieces(result.pieces, { words, samples });
     finish({
       code: result.asSpoken ? "as-spoken" : "done",
       seconds: (clock.performance.now() - started) / 1000,

@@ -1,6 +1,6 @@
 // The microphone. It is opened for each recording and closed straight after.
 
-import { WAV_RATE } from "./wav.js";
+import { meterLevel, WAV_RATE } from "./wav.js";
 
 const REASONS = { NotAllowedError: "mic-blocked", NotFoundError: "mic-missing" };
 
@@ -26,7 +26,8 @@ export async function askForMicrophone() {
   }
 }
 
-export function createRecorder() {
+/** onLevel(0 to 1) is called about 20 times a second while recording. */
+export function createRecorder({ onLevel }) {
   let current = null; // { context, stream, blocks }
 
   function close(recording) {
@@ -51,6 +52,7 @@ export function createRecorder() {
       const firstSound = new Promise((resolve) => {
         node.port.onmessage = ({ data }) => {
           blocks.push(data);
+          if (current === recording) onLevel(meterLevel(data));
           resolve();
         };
       });

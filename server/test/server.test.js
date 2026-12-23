@@ -8,7 +8,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { handleApi } from "../src/api.js";
 import * as contracts from "../src/contracts.js";
 import { checkPieces } from "../src/pieces.js";
-import { romaniseText } from "../src/romanise.js";
+import { romaniseText } from "../../web/js/core/romanise.js";
 import { take } from "../src/usage.js";
 import { encodeWav } from "../../web/js/wav.js";
 

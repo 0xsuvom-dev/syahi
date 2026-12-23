@@ -10,6 +10,7 @@
   --accent: #24407a;
   --rod: min(73dvh, 100dvh - 196px); /* leaves room for the controls on short windows */
   --guide: 34px; /* from the rod up to the line being typed */
+  --faintest: 72%; /* the palest ink that still reads easily: 4.5:1, checked by a test */
   --size: clamp(1.0625rem, .95rem + .5vw, 1.3125rem);
   --column: min(39rem, 100vw - 4.75rem);
   --column-left: calc((100vw - var(--column)) / 2 + .875rem);
@@ -19,6 +20,7 @@
 [data-paper="grey"] { --paper: #dddbd5; }
 [data-ink="blue"] { --ink: #1c2642; }
 [data-ink="brown"] { --ink: #4a2e20; }
+[data-paper="grey"][data-ink="brown"] { --faintest: 75%; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -86,12 +88,28 @@ main { position: fixed; inset: 0; }
 .caret { display: inline-block; width: 0; }
 
 /* No two letters land quite the same. */
-.word span { position: relative; }
-.v1 { top: .6px; color: color-mix(in srgb, var(--ink) 90%, transparent); }
+.word { --strength: 100%; --uneven: 1; }
+.word span {
+  position: relative;
+  color: color-mix(in srgb, var(--ink) max(var(--faintest), var(--strength) - var(--off, 0%) * var(--uneven)), transparent);
+}
+.v1 { top: .6px; --off: 10%; }
 .v2 { top: -.5px; }
-.v3 { top: .2px; color: color-mix(in srgb, var(--ink) 86%, transparent); }
-.v4 { top: -.7px; color: color-mix(in srgb, var(--ink) 94%, transparent); }
+.v3 { top: .2px; --off: 14%; }
+.v4 { top: -.7px; --off: 6%; }
 .v5 { top: .8px; }
+
+/* Voice ink: louder words are darker and spread a little; a pause leaves a gap. */
+[data-voice="on"] .voiced {
+  --strength: var(--level-strength);
+  --uneven: .3; /* so chance never hides what the voice did */
+  -webkit-text-stroke: var(--level-outline) currentcolor;
+  text-shadow: 0 0 calc(1.2px + 2 * var(--level-outline)) color-mix(in srgb, var(--ink) 60%, transparent);
+}
+[data-voice="on"] .gap.short { word-spacing: .7em; } /* 3 spaces */
+[data-voice="on"] .gap.long { word-spacing: 1.75em; } /* 6 spaces */
+[data-voice="on"] .gap.breath { word-spacing: 100vw; } /* fills the line, so the next word starts a new one */
+
 .unstruck { visibility: hidden; }
 .struck { text-decoration: line-through; text-decoration-thickness: 2px; }
 
@@ -161,7 +179,7 @@ th + th, td + td { border-left: 1px solid color-mix(in srgb, var(--ink) 30%, tra
 }
 #shell {
   position: absolute; left: -66px; width: 132px; height: 41px;
-  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
   padding-top: 2px; border-radius: 21px;
   background: linear-gradient(rgb(255 255 255 / .5), rgb(255 255 255 / 0) 34%) 50% 3px / 88% 60% no-repeat,
     linear-gradient(#3d62ae, #24407a 42%, #142650 88%, #22397a);
@@ -172,6 +190,14 @@ th + th, td + td { border-left: 1px solid color-mix(in srgb, var(--ink) 30%, tra
 #light {
   width: 8px; height: 8px; margin-top: -3px; border-radius: 50%;
   background: #7f93bf; box-shadow: inset 0 1px 1px rgb(0 0 0 / .4), 0 0 0 1.5px #142650;
+}
+#meter { /* a small dial that follows your voice */
+  position: relative; width: 22px; height: 13px; margin-top: -2px; overflow: hidden;
+  border-radius: 11px 11px 2px 2px; background: #f4ecd6; box-shadow: 0 0 0 1.5px #b8923f;
+}
+#needle {
+  position: absolute; left: 10px; bottom: 0; width: 1.5px; height: 11px;
+  background: #9a2a1a; transform-origin: bottom; transition: transform 70ms linear;
 }
 [data-state="listening"] #light { background: #ffb02e; box-shadow: 0 0 0 1.5px #142650, 0 0 12px 4px rgb(255 170 40 / .75); }
 [data-state="reading"] #light, [data-state="writing"] #light { background: #dfe8ff; }

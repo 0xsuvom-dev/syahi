@@ -51,7 +51,7 @@ const groq = createServer(async (request, response) => {
     const start = body.indexOf("RIFF");
     const size = body.readUInt32LE(start + 40) + 44;
     heard.push(Buffer.from(body.subarray(start, start + size)));
-    reply = { text: SAID, words: [] };
+    reply = { text: SAID, words: SAID.split(" ").map((word, i) => ({ word, start: i * 0.3, end: (i + 1) * 0.3 })) };
   } else {
     reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ pieces: PIECES }) } }] };
   }
@@ -139,8 +139,12 @@ async function check() {
   async function holdKey(ms = 900) {
     await key("rawKeyDown", "AltRight");
     await until("listening", async () => (await state()) === "listening");
-    await wait(ms);
+    let highest = -55; // where the needle rests
+    for (const end = Date.now() + ms; Date.now() < end; await wait(40)) {
+      highest = Math.max(highest, await page.read("parseFloat(document.getElementById('needle').style.transform.slice(7))"));
+    }
     await key("keyUp", "AltRight");
+    return highest;
   }
   async function press(name, code = name, modifiers = 0) {
     const text = modifiers ? undefined : name === "Enter" ? "\r" : name.length === 1 ? name : undefined;
@@ -161,13 +165,16 @@ async function check() {
   await ready();
   step("first run asks for the microphone, never for a key");
 
-  await holdKey();
+  const needle = await holdKey();
+  assert.ok(needle > -10, `the needle only reached ${needle} degrees`);
   await until("text", async () => (await status()).startsWith("Typed in"));
+  assert.equal(await page.read("document.getElementById('needle').style.transform"), "rotate(-55deg)");
   await wait(500);
   assert.ok(await page.read("Boolean(document.querySelector('.unstruck'))"), "the text should type itself out");
   await picture("typing");
   await typedOut();
   assert.match(await letter(), /EXAM <B>WEEK<\/B>\s+Kal milte hain\.\s+DAY\s+SUBJECT\s+Monday\s+Biology\s+Flowchart\. Order aaya goes to Payment hua kya\?\. Payment hua kya\? goes to Khana pack karo if yes\./);
+  assert.equal(await page.read("document.querySelectorAll('.text .voiced').length"), 3);
   await wait(1700);
   await picture("dictated");
   const seconds = wavSeconds(heard[0].buffer.slice(heard[0].byteOffset, heard[0].byteOffset + heard[0].length));
@@ -304,6 +311,52 @@ async function check() {
   await wait(300);
   await picture("reopened");
   step("the letter, its paper and its ink survive closing and reopening the browser");
+
+  // Voice ink, on a letter with known loudness and pauses
+  await page.read(`(async () => {
+    const said = [["Kal", .2], ["subah", .5], ["jaldi", .4, "short"], ["uthna", .1], ["hai,", 0], ["BILKUL", 1, "long"],
+      ["mat", .3], ["bhoolna.", .5], ["Exam", .6, "breath"], ["hai", .2], ["yaar.", 0]];
+    const words = said.map(([text, level, pauseBefore = "none"]) => ({ text, level, pauseBefore, struck: [] }));
+    const letter = { schemaVersion: 1, id: "voice", createdAt: 1, updatedAt: 1, deletedAt: null, stamp: null,
+      style: { paper: "cream", ink: "black", voiceInkOn: true }, blocks: [{ id: "b", type: "text", words }] };
+    const open = indexedDB.open("syahi", 1);
+    await new Promise((done) => { open.onsuccess = done; });
+    const saving = open.result.transaction("letters", "readwrite");
+    saving.objectStore("letters").put(letter);
+    await new Promise((done) => { saving.oncomplete = done; });
+    localStorage.setItem("syahi.lastOpen", "voice");
+  })()`);
+  await page.send("Page.reload");
+  await wait(300);
+  await ready();
+  await wait(300);
+  await picture("voice-on");
+  const look = () => page.read(`(() => {
+    const words = [...document.querySelectorAll("#letter .word")];
+    const opacity = (word) => { const [, a] = getComputedStyle(word.firstChild).color.match(/\\/ ([\\d.]+)/) ?? [0, 1]; return Number(a); };
+    getSelection().selectAllChildren(document.querySelector("#letter .ink"));
+    const copied = getSelection().toString();
+    getSelection().removeAllRanges();
+    const gap = (i) => words[i].getBoundingClientRect().left - words[i - 1].getBoundingClientRect().right;
+    return { ink: words.map(opacity), copied, gaps: [1, 2, 5].map(gap), stroke: getComputedStyle(words[5]).webkitTextStrokeWidth,
+      broke: words[8].getBoundingClientRect().top - words[7].getBoundingClientRect().top > 10 };
+  })()`);
+  const SENTENCE = "Kal subah jaldi uthna hai, BILKUL mat bhoolna. Exam hai yaar.";
+  const voiced = await look();
+  assert.equal(voiced.copied.trim(), SENTENCE);
+  assert.ok(voiced.ink.every((ink, i) => ink >= 0.719 && (i === 5 || ink < voiced.ink[5] - 0.05)), voiced.ink.join());
+  assert.ok(parseFloat(voiced.stroke) > 0.5);
+  assert.ok(voiced.gaps[1] > voiced.gaps[0] * 2.5 && voiced.gaps[2] > voiced.gaps[0] * 5, voiced.gaps.join());
+  assert.ok(voiced.broke, "a long breath starts a new line");
+  await click("voice");
+  await wait(200);
+  await picture("voice-off");
+  const even = await look();
+  assert.equal(even.copied.trim(), SENTENCE);
+  assert.ok(even.ink.every((ink) => ink >= 0.859) && !even.broke && even.gaps[2] < even.gaps[0] * 1.5, JSON.stringify(even));
+  await click("undo");
+  assert.deepEqual((await look()).gaps, voiced.gaps);
+  step("voice ink: loud is darkest, pauses leave gaps, copies cleanly, switches off and back on");
 
   await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await wait(500);

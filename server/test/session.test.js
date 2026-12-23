@@ -8,9 +8,10 @@ import { encodeWav, hasSpeech } from "../../web/js/wav.js";
 
 const TALKING = new Float32Array(16_000).fill(0.1);
 const SILENCE = new Float32Array(16_000).fill(0.001);
+const WORDS = [{ word: "hello", start: 0, end: 1 }];
 const PIECES = [{ type: "text", text: "Hello." }];
 
-let now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
+let heard, now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
 
 beforeEach(() => {
   now = 0;
@@ -22,7 +23,7 @@ beforeEach(() => {
   pieces = [];
   calls = [];
   server = {
-    transcribe: async () => (calls.push("transcribe"), { text: "hello" }),
+    transcribe: async () => (calls.push("transcribe"), { text: "hello", words: WORDS }),
     write: async () => (calls.push("write"), { pieces: PIECES, asSpoken: false }),
   };
   session = createSession({
@@ -37,7 +38,7 @@ beforeEach(() => {
       if (message) messages.push(message.code);
       assert.equal(typeof sentence(state, message), "string");
     },
-    onPieces: (added) => pieces.push(...added),
+    onPieces: (added, voice) => { pieces.push(...added); heard = voice; },
     clock: {
       performance: { now: () => now },
       setTimeout: (run, delay) => { timer = { run, delay }; },
@@ -57,6 +58,7 @@ test("hold, talk, release", async () => {
   assert.deepEqual(pieces, PIECES);
   assert.deepEqual([...new Set(states)], ["starting", "listening", "reading", "writing", "idle"]);
   assert.deepEqual(messages, ["done"]);
+  assert.deepEqual(heard, { words: WORDS, samples: TALKING });
   assert.equal(micOpen, false);
 });
 

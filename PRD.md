@@ -101,9 +101,11 @@ Only a selected flowchart receives edit commands. The app never guesses whether 
 
 On by default, with a toolbar toggle. Switching it off redraws the same letter in even ink; the voice data is kept.
 
-**Step 1: measure each spoken word.** Request word timestamps from Whisper. For each word, compute the RMS level in dB of the local audio between its start and end.
+**Step 1: measure each spoken word.** Request word timestamps from Whisper. For each word, compute the RMS level in dB of the local audio between its start and end, using only the moments with sound. Whisper's times run edge to edge and count a silence as part of the word beside it, so including it would make a shouted word look quiet.
 
 **Step 2: normalise within the recording.** Map the 10th to 90th percentile of the word levels to 0 to 1, and clamp. If that range is under 6 dB, the speaker was steady, so set every word to 0.5. This stops background noise from creating fake emphasis.
+
+A word at least 3 dB above the 90th percentile was said louder on purpose. It gets up to 1, and all ordinary words stay at 0.6 or below, even when the rest is steady. Without this, one shout in a long recording would disappear.
 
 **Step 3: match cleaned words to spoken words.** The cleaned text differs from the transcript, so align the two word lists in order using dynamic programming.
 
@@ -122,7 +124,7 @@ On by default, with a toolbar toggle. Switching it off redraws the same letter i
 
 Interpolate between rows. Add a small random variation per letter, seeded by the letter's ID, so the page looks the same each time it opens.
 
-**Pauses.** For two neighbouring matched words, find the longest single silence between the raw words in that span. Do not use total elapsed time, because removed fillers would look like pauses.
+**Pauses.** For two neighbouring matched words, find the longest single silence between the raw words in that span. Measure silences in the audio, not from gaps between word times: in the 30 test clips the times show 1 pause and the audio about 150. Do not use total elapsed time, because removed fillers would look like pauses.
 
 | Silence | On the page |
 |---|---|

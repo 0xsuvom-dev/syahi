@@ -2,7 +2,7 @@
 
 import { GroqError, transcribe, write } from "./groq.js";
 import { checkPieces } from "./pieces.js";
-import { romaniseDeep, romaniseText } from "./romanise.js";
+import { romaniseDeep, romaniseText } from "../../web/js/core/romanise.js";
 import { wavSeconds } from "./wav.js";
 
 const MAX_AUDIO_BYTES = 10_000_000;

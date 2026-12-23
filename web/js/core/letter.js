@@ -7,6 +7,7 @@ export const FULL_LENGTH = 3000;
 
 const newId = () => crypto.randomUUID();
 const newWord = (text) => ({ text, level: null, pauseBefore: "none", struck: [] });
+export const splitWords = (text) => text.split(/\s+/).filter(Boolean);
 const touch = (letter, blocks) => ({ ...letter, blocks, updatedAt: Date.now() });
 
 export function createLetter(style = {}) {
@@ -23,11 +24,12 @@ export function createLetter(style = {}) {
   };
 }
 
-/** Turn the server's pieces into blocks at the end of the letter. */
+/** Turn the server's pieces into blocks at the end of the letter. Voice ink adds `words` to paragraphs. */
 export function addPieces(letter, pieces) {
   const blocks = pieces.map((piece) => {
     if (piece.type !== "text") return { id: newId(), ...piece };
-    return { id: newId(), type: "text", words: piece.text.split(/\s+/).filter(Boolean).map(newWord) };
+    const words = piece.words ?? splitWords(piece.text).map((text) => ({ text }));
+    return { id: newId(), type: "text", words: words.map((word) => ({ ...newWord(word.text), ...word })) };
   });
   const before = letter.blocks.filter((block) => !isEmpty(block));
   return touch(letter, [...before, ...blocks]);
