@@ -2,7 +2,7 @@
 
 The site is in `web/`. This folder holds the small server that hosts it. The server looks after
 accounts (with Supabase), keeps each user's Groq key encrypted, and talks to Groq with it. For now it
-runs on your Mac only.
+runs on your Mac, or online with Cloudflare (step 4).
 
 ## 1. Install (once)
 
@@ -49,6 +49,16 @@ npm start
 ```
 
 Open <http://localhost:8787> in your browser. Press `Ctrl+C` in Terminal to stop.
+
+## 4. Put it online
+
+1. Make a free account at <https://dash.cloudflare.com/sign-up> and confirm the email.
+2. Run `npx wrangler login` and press **Allow** in the browser.
+3. Run `npm run deploy`. The first time, it asks for a `workers.dev` name, which becomes part of the address. It takes the secrets from your Keychain, and prints the address at the end.
+4. In Supabase, open **Authentication > URL Configuration**. Set **Site URL** to that address, and add the address with `/**` after it under **Redirect URLs**. Keep the localhost one, for testing.
+5. Run `npm run check:online -- https://the-address`.
+
+Run `npm run deploy` again after every change. The online site and your Mac use the same Supabase project, so they share accounts and notes.
 
 ## Checks (no accounts or keys needed)
 

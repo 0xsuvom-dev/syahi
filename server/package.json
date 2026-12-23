@@ -5,6 +5,8 @@
   "scripts": {
     "setup": "sh setup.sh",
     "start": "sh with-secrets.sh wrangler dev",
+    "deploy": "sh with-secrets.sh node deploy.js",
+    "check:online": "node test/online-check.js",
     "test": "node --test test/*.test.js",
     "check:supabase": "sh with-secrets.sh node test/supabase-check.js",
     "check:browser": "node test/browser-check.js",
