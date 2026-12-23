@@ -270,13 +270,16 @@ footer {
 }
 #status { min-height: 1.35em; margin: 0; font-size: .9375rem; line-height: 1.35; text-align: center; transition: color .4s; }
 #actions { display: flex; gap: .625rem; }
-button { pointer-events: auto; }
+button, footer a { pointer-events: auto; }
 
 .main-button {
   min-height: 2.75rem; padding: .15rem 1.6rem 0;
   border: 1px solid var(--accent); border-radius: 1.4rem;
   background: var(--accent); color: #fff; font: inherit; cursor: pointer;
 }
+a.main-button { display: inline-flex; align-items: center; text-decoration: none; }
+.main-button:disabled { opacity: .55; cursor: default; }
+.main-button.danger { border-color: #9a2a1a; background: #9a2a1a; }
 .main-button.quiet { background: var(--paper); color: var(--accent); }
 #talk { /* holding must not select text, scroll or open a menu on phones */
   min-width: 13rem;
@@ -358,13 +361,29 @@ button.row:hover .row-name { color: var(--accent); }
 #kept { margin: 2rem 0 0; font-size: .875rem; text-align: center; color: rgb(30 28 26 / .78); }
 
 dialog {
-  max-width: 25rem; padding: 1.5rem; border: 1px solid rgb(70 50 20 / .3); border-radius: 1rem;
+  max-width: min(27rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border: 1px solid rgb(70 50 20 / .3); border-radius: 1rem;
   background: #faf7ee; color: inherit; box-shadow: 0 20px 50px rgb(30 20 8 / .4);
 }
 dialog::backdrop { background: rgb(30 20 8 / .35); }
 dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
 dialog label { display: flex; gap: .75rem; margin-bottom: 1rem; }
-dialog input { flex: none; width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; accent-color: var(--accent); }
+dialog input[type="checkbox"] { flex: none; width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; accent-color: var(--accent); }
+
+dialog h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
+dialog p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+dialog p:empty { display: none; }
+#account { margin-bottom: 1.25rem; border-top: 1px solid rgb(30 28 26 / .16); }
+.choices { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+#account .choices { margin-left: -.625rem; }
+a.small-button { display: inline-flex; align-items: center; text-decoration: none; }
+#leaving .small-button { margin: 0 0 .5rem -.625rem; }
+
+.field, dialog label.field { display: block; margin: 0 0 1.25rem; }
+.field input {
+  display: block; width: 100%; margin: .125rem 0 0; padding: .5rem .125rem; border: 0; border-bottom: 1px solid rgb(30 28 26 / .55);
+  border-radius: 0; background: none; color: inherit; font: 1.125rem "Courier Prime", monospace; appearance: none; -webkit-appearance: none;
+}
+.field input:focus-visible { outline: none; border-bottom: 2px solid var(--accent); padding-bottom: calc(.5rem - 1px); }
 
 #keeping { width: min(27rem, 100vw - 2rem); }
 #keeping button:not(.close) {
@@ -400,8 +419,9 @@ dialog input { flex: none; width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; a
 
 /* First visit */
 
-#welcome { max-width: 38rem; margin: auto; padding: 14vh 1.5rem 1.5rem; overflow-y: auto; font-size: 1.125rem; }
-#welcome h1 { margin: 0 0 1.5rem; font: 2.5rem "Special Elite", monospace; color: var(--accent); }
+#welcome a { color: var(--accent); }
+:is(#welcome, .notice) { max-width: 38rem; margin: auto; padding: 14vh 1.5rem 1.5rem; overflow-y: auto; font-size: 1.125rem; }
+:is(#welcome, .notice) h1 { margin: 0 0 1.5rem; font: 2.5rem "Special Elite", monospace; color: var(--accent); }
 #welcome .main-button { margin-top: .75rem; }
 
 @media (max-width: 40rem) {

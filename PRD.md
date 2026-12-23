@@ -202,13 +202,15 @@ Supabase Auth handles passwords, confirmation links and sessions. Our server cal
 - Sign-up says that users must be 18 or over, and links to a short privacy page.
 - Identify people by their Supabase user ID, never by email.
 - **Email and password:**
-  - The address must be confirmed before the account can be used. Links work once, expire within an hour, and also work when opened on another device.
+  - The address must be confirmed before the account can be used. Links work once, expire within an hour, and also work when opened on another device. Supabase checks the link itself and passes a short-lived token to our page after the `#`; the page removes it from the address at once and sends it only to our server.
   - Passwords need at least 10 characters. Allow paste, password managers and a "show" button. Do not demand symbols or capitals.
   - Supabase stores only a bcrypt hash. Our server passes the password on and never stores or logs it.
   - Resetting a password ends every open session.
 - **Sessions:** Supabase's tokens are kept in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Lax`, so no script in the page can read them. The server checks and renews them.
 - Use Supabase's attempt limits. Turn on its IP address forwarding, or every user would look like one visitor, our server, and share one limit. Error messages never reveal whether an email has an account.
-- **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key, sessions and synced letters at once, and the copies on this device. Offer a backup first.
+- **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key, sessions and synced letters at once, and the copies on this device. Ask for the password, and offer a backup first.
+- **Several tabs:** each request says which account its tab is showing, and the server refuses if someone else is now signed in. When the account changes, other tabs reload.
+- Letters written before there were accounts go to the first account that signs in on that browser.
 
 ### 4.7 Connect your Groq key
 
@@ -220,7 +222,7 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 |---|---|
 | 1. Why | "Syahi uses Groq to turn your voice into text. Your own key gives you your own free daily allowance." It names the limits, says that no card should be needed, and that Groq requires users to be 18 or over |
 | 2. Open Groq | A button to `console.groq.com/keys`, which opens a new tab. Sign in or create a free account there |
-| 3. Create the key | Press **Create API Key**, type "Syahi" as the name, and submit |
+| 3. Create the key | Press **Create API Key**, type "Syahi" as the display name, choose no expiration if asked, and press **Submit** |
 | 4. Copy it | "Copy it now. Groq shows it only once." If they lost it, delete it and make another |
 | 5. Paste it here | A Paste button and a box, then **Connect** |
 
@@ -230,7 +232,7 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 - Every failure says what to do next: not a Groq key, key refused, model not allowed for this key, Groq busy, no internet.
 - "I'll do this later" opens the writing page. Typing, saving and exporting work without a key; Hold to talk leads back to the guide.
 - If Groq refuses a saved key later, keep the recording, explain, and offer the guide. Retry works once a new key is connected.
-- Before building the guide, walk through Groq's real screens and correct these steps. The button names here come from other companies' guides, not Groq's own docs.
+- Before building the guide, walk through Groq's real screens and correct these steps. The button names here come from recent guides by other companies, not Groq's own docs. I check them by hand at the end of milestone 8.
 
 **Keeping the key private**
 
@@ -256,7 +258,7 @@ The page always reads and writes the copy in the browser (IndexedDB), so letters
 - **Receiving:** when the page opens, comes back into view or is online again, it asks for a list of letter IDs and version numbers, then fetches only the letters that changed.
 - **Two devices, one letter:** every save says which version it started from. If the server has a newer one, it refuses, and the page keeps both: the newer letter, and this device's as a copy named "… (copy)". Never merge or overwrite silently. Never replace a letter while it is being edited.
 - **Deleting:** the bin syncs too. After 30 days, or "Delete for ever", the server erases the contents but keeps the ID, so another device cannot bring the letter back.
-- **Signing out** sends what is waiting, then removes this device's copies. If something cannot be sent, say so and offer a backup or "Sign out anyway". If a session simply ends, keep the copies and send them after the same person signs in.
+- **Signing out** (until this milestone, it leaves the letters in the browser, hidden until the same person signs in) sends what is waiting, then removes this device's copies. If something cannot be sent, say so and offer a backup or "Sign out anyway". If a session simply ends, keep the copies and send them after the same person signs in.
 - **Status:** one quiet line on Home: "Saved to your account", "Saved on this device, waiting for internet", or what went wrong.
 - Pages, scripts and fonts may use the normal browser cache. Letters, `/api/` and `/auth/` replies are sent with `Cache-Control: no-store`; the only copy of a letter on the device is the one in IndexedDB.
 - **Limits:** 500 letters per account and 256 KB per letter, checked by the server.
@@ -293,7 +295,7 @@ They save time and writing requests. They do not allow more recordings in a day,
 | Encrypted keys | One table in Supabase's Postgres database | Same place as the accounts. Row Level Security on, with no access for the page |
 | Email | An email service connected to Supabase as custom SMTP | Supabase's own emails go only to the project's team, 2 an hour. A proper service needs a domain. Needed before inviting anyone; my own address works without it while building |
 | Usage counts | One SQLite-backed Durable Object | Exact daily counts and attempt limits |
-| Server secrets | Cloudflare Worker secrets: the encryption keys, one for Groq keys and one for letters, and Supabase's secret key | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
+| Server secrets | Cloudflare Worker secrets: the encryption keys, one for Groq keys and one for letters, and Supabase's secret key | Never in the page, in Git or in a file. For local work they are kept in the Mac's Keychain |
 | Letters | Encrypted in Supabase's Postgres database, with a copy in IndexedDB in the user's browser | Follow the user to any device, and still open at once |
 | Front page motion | CSS scroll-driven animations, with a small script where a browser lacks them; canvas and SVG | No animation library |
 | Benchmarks | Python 3.11+, `requests` | Separate from the site |
@@ -341,14 +343,14 @@ A small Cloudflare Worker serves the site and sits between the page and Groq. It
 | `POST /api/transcribe` | the WAV | transcript and word times |
 | `POST /api/write` | transcript | checked pieces, or the raw transcript if writing failed |
 | `POST /api/edit` | chart, transcript, and any previous command and question | operations or a question |
-| `POST /auth/signup`, `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | session cookies on success, or a message |
+| `POST /auth/signup`, `/auth/again` (send the link again), `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | session cookies on success, or a message |
 | `GET /api/me` | nothing | email, whether a key is connected, its last 4 characters, today's count |
 | `PUT /api/key`, `DELETE /api/key` | the Groq key; nothing | connected or not, never the key |
 | `GET /api/letters` | nothing | each letter's ID and version, and whether it was deleted for ever |
 | `GET /api/letters/:id` | nothing | the letter and its version |
 | `PUT /api/letters/:id` | the letter and the version it started from | the new version, or a refusal if the server has a newer one |
 | `DELETE /api/letters/:id` | nothing | success, with the contents erased |
-| `DELETE /api/me` | a confirmation | success |
+| `DELETE /api/me` | the password | success |
 
 - Everything under `/api/` needs a session. Only the three AI jobs reach Groq, and the page cannot choose a model or send its own prompt.
 - **Limits:** each user has their own Groq allowance. On Groq's free plan that is 100 requests a day and 10 a minute for each model, so about 100 recordings a day. Groq enforces it, so show its answer clearly and show today's count. Our own cap, stored as a server setting, is 200 recordings a day per account, to stop abuse of the server.
@@ -793,6 +795,8 @@ The scroll story in 9.4, on the real drawing code.
 **Done when:** it holds 60 frames a second in Chrome with a 4× slowed processor, works in Safari and Firefox and on a phone, reads well with reduced motion and without JavaScript, and three people of the target age can say what Syahi does after one scroll.
 
 ### Milestone 11: put it online
+
+When the email service is connected, change the email templates to link to our own page with `token_hash`, and add `/auth/v1/verify` to the server. Some mail apps open links by themselves to check them, which uses up Supabase's standard links. New free projects cannot change templates before that.
 
 Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, privacy page, demo video script and benchmark results.
 

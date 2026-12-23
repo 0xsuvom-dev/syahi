@@ -10,18 +10,19 @@ import * as contracts from "../src/contracts.js";
 import { editMessage } from "../src/groq.js";
 import { checkPieces } from "../src/pieces.js";
 import { romaniseText } from "../../web/js/core/romanise.js";
-import { take } from "../src/usage.js";
+import { encryptKey } from "../src/keys.js";
+import { forget, take, used } from "../src/usage.js";
+import { createSupabase, GOOD_KEY, SECRET } from "./pretend.js";
 import { encodeWav } from "../../web/js/wav.js";
 
 const SITE = "https://syahi.example";
-const DEVICE = "00000000-0000-4000-8000-000000000001";
-const OTHER = "00000000-0000-4000-8000-000000000002";
-const KEY = "gsk-test-secret";
+const SUPABASE = "https://pretend.supabase.co";
+const KEY = GOOD_KEY;
 const SAID = "private words";
 
 const realFetch = globalThis.fetch;
 const realConsole = { ...console };
-let logs, sent, env, usage;
+let logs, sent, env, usage, world, cookie, other;
 
 /** The part of Cloudflare's SQL storage that usage.js needs, on Node's SQLite. */
 function memorySql() {
@@ -34,13 +35,26 @@ function memorySql() {
   };
 }
 
-beforeEach(() => {
+/** A signed-in user with a connected key. Returns their cookies. */
+async function person(email) {
+  const user = { id: crypto.randomUUID(), email, password: "a good password", confirmed: true };
+  world.users.set(email, user);
+  world.rows.set(user.id, { ...await encryptKey(env, user.id, KEY), last4: KEY.slice(-4) });
+  const { access_token, refresh_token } = await (await world.answer(new Request(`${SUPABASE}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: SECRET }, body: JSON.stringify(user) }))).json();
+  return `__Host-access=${access_token}; __Host-refresh=${refresh_token}`;
+}
+
+beforeEach(async () => {
   logs = [];
   sent = [];
   for (const level of ["log", "warn", "error"]) console[level] = (...args) => logs.push(args.join(" "));
   const sql = memorySql();
-  env = { GROQ_API_KEY: KEY, DEVICE_LIMIT: 2, TOTAL_LIMIT: 3 };
+  env = { SUPABASE_URL: SUPABASE, SUPABASE_SECRET_KEY: SECRET, KEY_SECRET: btoa("k".repeat(32)), DAILY_LIMIT: 2 };
   usage = { take: async (...args) => take(sql, ...args) };
+  world = createSupabase();
+  cookie = await person("asha@example.com");
+  other = await person("ravi@example.com");
 });
 
 afterEach(() => {
@@ -53,6 +67,7 @@ afterEach(() => {
 
 function groqAnswers(...answers) {
   globalThis.fetch = async (url, options) => {
+    if (url.startsWith(SUPABASE)) return world.answer(new Request(url, options));
     sent.push({ url, ...options });
     const answer = answers.length > 1 ? answers.shift() : answers[0];
     if (answer instanceof Error) throw answer;
@@ -66,11 +81,11 @@ const writerReply = (pieces, finish_reason = "stop") =>
 const groqFailure = (status, headers) =>
   Response.json({ error: { message: `about: ${SAID}` } }, { status, headers });
 
-async function ask(job, body, { device = DEVICE, origin = SITE, method = "POST", headers } = {}) {
+async function ask(job, body, { as = cookie, origin = SITE, method = "POST", headers } = {}) {
   const size = body?.byteLength ?? Buffer.byteLength(body ?? "");
   const response = await handleApi(new Request(`${SITE}/api/${job}`, {
     method, body: method === "GET" ? undefined : body,
-    headers: { Origin: origin, "X-Device": device, "Content-Length": String(size), ...headers },
+    headers: { Origin: origin, Cookie: as, "Content-Length": String(size), ...headers },
   }), env, usage);
   const text = await response.text();
   assert.ok(!text.includes(KEY), "the key must never reach the page");
@@ -102,32 +117,26 @@ test("write returns checked pieces", async () => {
   assert.equal(JSON.parse(sent[0].body).messages[1].content, "kal milte hain");
 });
 
-test("one device has a daily limit", async () => {
+test("each user has a daily limit", async () => {
   groqAnswers(speechReply());
   assert.equal((await speak()).status, 200);
   assert.equal((await speak()).status, 200);
   const third = await speak();
-  assert.deepEqual([third.status, third.error], [429, "device-limit"]);
-  assert.equal((await speak({ device: OTHER })).status, 200);
+  assert.deepEqual([third.status, third.error], [429, "daily-limit"]);
+  assert.equal((await speak({ as: other })).status, 200);
   assert.equal(sent.length, 3, "a refused recording must not reach Groq");
-});
-
-test("everyone together has a daily limit", async () => {
-  groqAnswers(speechReply());
-  for (let i = 3; i < 6; i++) {
-    assert.equal((await speak({ device: DEVICE.replace(/1$/, i) })).status, 200);
-  }
-  assert.equal((await speak()).error, "total-limit");
 });
 
 test("speech and writing are counted apart, and counts reset the next day", () => {
   const sql = memorySql();
-  const limits = { device: 1, total: 9 };
-  assert.equal(take(sql, "speech", DEVICE, limits, "2026-01-01"), null);
-  assert.equal(take(sql, "writing", DEVICE, limits, "2026-01-01"), null);
-  assert.equal(take(sql, "speech", DEVICE, limits, "2026-01-01"), "device-limit");
-  assert.equal(take(sql, "speech", DEVICE, limits, "2026-01-02"), null);
-  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM counts").one().n, 1, "old days are deleted");
+  assert.equal(take(sql, "speech", "a", 1, "2026-01-01"), true);
+  assert.equal(take(sql, "writing", "a", 1, "2026-01-01"), true);
+  assert.equal(take(sql, "speech", "a", 1, "2026-01-01"), false);
+  assert.equal(used(sql, "speech", "a", "2026-01-01"), 1);
+  assert.equal(take(sql, "speech", "a", 1, "2026-01-02"), true);
+  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM uses").one().n, 1, "old days are deleted");
+  forget(sql, "a");
+  assert.equal(used(sql, "speech", "a"), 0);
 });
 
 test("oversized or wrong input is refused before it is counted or sent", async () => {
@@ -145,9 +154,8 @@ test("oversized or wrong input is refused before it is counted or sent", async (
     await ask("write", "not json"),
     await ask("write", "null"),
     await ask("write", JSON.stringify({ transcript: " " })),
-    await speak({ device: "me" }),
   ];
-  assert.deepEqual(bad.map((r) => r.status), Array(6).fill(400));
+  assert.deepEqual(bad.map((r) => r.status), Array(5).fill(400));
   assert.equal(sent.length, 0);
   assert.equal((await speak()).status, 200);
   assert.equal((await speak()).status, 200, "refused input must not use up the limit");
@@ -156,17 +164,18 @@ test("oversized or wrong input is refused before it is counted or sent", async (
 test("other websites and other addresses are refused", async () => {
   groqAnswers(speechReply());
   assert.equal((await speak({ origin: "https://evil.example" })).status, 403);
-  assert.equal((await ask("transcribe", null, { method: "GET" })).status, 405);
+  assert.equal((await ask("transcribe", null, { method: "GET" })).status, 404);
   assert.equal((await ask("chat", "{}")).status, 404);
   assert.equal(sent.length, 0);
 });
 
 test("each Groq failure while transcribing has its own code", async () => {
-  env.DEVICE_LIMIT = env.TOTAL_LIMIT = 99;
+  env.DAILY_LIMIT = 99;
   const cases = [
     [groqFailure(429, { "retry-after": "7" }), "busy", 7],
-    [groqFailure(429, { "retry-after": "840" }), "total-limit", null],
-    [groqFailure(401), "trouble", null],
+    [groqFailure(429, { "retry-after": "840" }), "used-up", 840],
+    [groqFailure(401), "key-refused", null],
+    [groqFailure(403), "key-not-allowed", null],
     [groqFailure(500), "failed", null],
     [new TypeError(`network ${SAID}`), "failed", null],
   ];
@@ -175,12 +184,10 @@ test("each Groq failure while transcribing has its own code", async () => {
     const reply = await speak();
     assert.deepEqual([reply.status, reply.error, reply.retryAfter], [502, code, retryAfter]);
   }
-  delete env.GROQ_API_KEY;
-  assert.equal((await speak()).error, "trouble");
 });
 
 test("if writing fails in any way, the user's own words come back", async () => {
-  env.DEVICE_LIMIT = env.TOTAL_LIMIT = 99;
+  env.DAILY_LIMIT = 99;
   const badTable = { type: "table", columns: ["a", "b"], rows: [["1"]] };
   const answers = [groqFailure(400), groqFailure(429), new TypeError("x"), writerReply([badTable]),
     writerReply([], "length"), Response.json({}), writerReply(undefined)];
@@ -258,5 +265,5 @@ test("a bad chart is refused before Groq, and a bad or failed edit is an error",
   assert.deepEqual(await change(), { status: 502, error: "failed", retryAfter: null });
   groqAnswers(groqFailure(500));
   assert.equal((await change()).error, "failed");
-  assert.equal((await change()).error, "device-limit", "edits count with writing");
+  assert.equal((await change()).error, "daily-limit", "edits count with writing");
 });

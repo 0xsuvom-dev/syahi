@@ -2,12 +2,18 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { handleApi } from "./api.js";
-import { take } from "./usage.js";
+import { forget, take, used } from "./usage.js";
 
-// One shared instance counts everyone's recordings, so the daily total is exact.
+// One shared instance keeps today's counts.
 export class Usage extends DurableObject {
-  take(job, device, limits) {
-    return take(this.ctx.storage.sql, job, device, limits);
+  take(job, user, limit) {
+    return take(this.ctx.storage.sql, job, user, limit);
+  }
+  used(job, user) {
+    return used(this.ctx.storage.sql, job, user);
+  }
+  forget(user) {
+    forget(this.ctx.storage.sql, user);
   }
 }
 

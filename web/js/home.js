@@ -123,13 +123,15 @@ export function createHome({ part, search, list, bin, backup, restore, file, hol
     show();
   });
 
-  backup.addEventListener("click", () => attempt(async () => {
+  /** Returns what to tell the reader. */
+  async function backUp() {
     await load();
-    if (!letters.length) return say("There are no letters to back up yet.");
+    if (!letters.length) return "There are no letters to back up yet.";
     const day = new Date().toLocaleDateString("en-CA"); // 2026-12-23
     await saveFiles([textFile(`syahi-backup-${day}.json`, makeBackup(letters), "application/json")]);
-    say(`Saved a backup of ${many(letters.length, "letter")}. Keep the file somewhere safe.`);
-  }));
+    return `Saved a backup of ${many(letters.length, "letter")}. Keep the file somewhere safe.`;
+  }
+  backup.addEventListener("click", () => attempt(async () => say(await backUp())));
 
   restore.addEventListener("click", () => attempt(async () => {
     if (busy()) return;
@@ -154,6 +156,7 @@ export function createHome({ part, search, list, bin, backup, restore, file, hol
   });
 
   return {
+    backUp,
     open() {
       showingBin = false;
       search.value = "";

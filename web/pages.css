@@ -1,0 +1,89 @@
+/* Sign-in, the key guide and the privacy page: the same paper, rod and capsule, but calm. */
+
+body { min-height: 100dvh; overflow: auto; }
+main { position: relative; inset: auto; }
+a { color: var(--accent); }
+.wordmark { margin: 0; font: 1.75rem/1.2 "Special Elite", monospace; }
+.wordmark a { color: inherit; text-decoration: none; }
+h1 { margin: 0; font: 1.75rem/1.3 "Special Elite", monospace; text-wrap: balance; }
+h1:focus { outline: none; }
+.problem { margin: 0; min-height: 1.5em; color: #8a2416; font-weight: 700; }
+.dock .problem:empty { display: none; }
+.done .press { display: none; }
+.problem.fine { color: #1f5a35; }
+
+.rod { position: relative; height: 13px; background: linear-gradient(#5f4517, #c9a24e 14%, #fbeab4 30%, #c39a45 48%, #8a6526 74%, #4b3510);
+  box-shadow: 0 7px 10px -2px rgb(50 34 12 / .42), 0 1px 0 rgb(50 34 12 / .5); }
+.rod #shell { left: calc(50% - 66px); top: -14px; }
+.connected #light { background: #ffb02e; box-shadow: 0 0 0 1.5px #142650, 0 0 12px 4px rgb(255 170 40 / .75); }
+
+/* Sign-in */
+
+.typed { display: flex; flex-direction: column; justify-content: flex-end; gap: 1rem; width: min(27rem, 100vw - 2.5rem);
+  min-height: min(70dvh, 38rem); margin: auto; padding: 2rem 0 2.25rem; }
+.typed .wordmark { margin-bottom: auto; }
+.typed p { margin: 0; }
+.typed .field { position: relative; margin: 0; }
+#show { position: absolute; right: 0; bottom: .125rem; }
+#password { padding-right: 4rem; }
+.typed form { display: grid; gap: 1.25rem; }
+.under { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 2.75rem 1rem 2rem; text-align: center; }
+.under .main-button { min-width: 13rem; justify-content: center; }
+.under p { margin: .5rem 0 0; font-size: .9375rem; }
+
+/* The key guide. The paste box is always in view. */
+
+.guide { width: min(41rem, 100vw - 2.5rem); margin: auto; padding: 1.75rem 0 19rem; }
+.guide h1 { margin: 1rem 0 .25rem; }
+.guide > p { margin: 0; max-width: 36rem; }
+.steps { margin: 1rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1.25rem; align-items: center; padding: 1.125rem 0; border-top: 1px solid rgb(30 28 26 / .16); }
+.steps h2 { position: relative; margin: 0 0 .25rem; font: 1.1875rem/1.35 "Special Elite", monospace; counter-increment: step; }
+.steps h2::before { content: counter(step) ". "; }
+.steps p { margin: 0; }
+.steps .main-button { margin-top: .75rem; }
+.tick { display: none; width: 1.25rem; margin: 0 0 -.15rem .4rem; fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.done .tick { display: inline; }
+.done .tick path { stroke-dasharray: 30; animation: draw .35s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 30; } }
+
+.dock { position: fixed; inset: auto 0 0; z-index: 1; background: var(--paper); }
+.dock form { display: grid; gap: .5rem; width: min(41rem, 100vw - 2rem); margin: auto; padding: 1.875rem 0 max(.875rem, env(safe-area-inset-bottom)); }
+.dock .field { margin: 0; }
+.dock .choices { align-items: center; }
+#key { -webkit-text-security: disc; }
+#later { margin-left: auto; }
+
+/* Small drawings of what to press. Still, they show the step finished. */
+.steps li > svg { width: 100%; fill: none; stroke: #3c3833; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.steps svg text { fill: #1e1c1a; stroke: none; font: 9px "Courier Prime", monospace; }
+.steps svg .blue { fill: var(--accent); stroke: var(--accent); }
+.steps svg .on-blue { fill: #fff; }
+.steps svg .press { fill: rgb(154 74 0 / .2); stroke: #9a4a00; transform-box: fill-box; transform-origin: center; }
+.steps li:not(.done) :is(.bar, .line, .press, .new-tab, .name, .finish) { animation: 4s infinite both; }
+.steps li:not(.done) .bar { animation-name: talk; transform-box: fill-box; transform-origin: center; }
+.steps li:not(.done) .bar:nth-child(odd) { animation-delay: -.35s; }
+.steps li:not(.done) .line { stroke-dasharray: 50; animation-name: write; }
+.steps li:not(.done) .press { animation-name: press; }
+.steps li:not(.done) .press.second { animation-name: press-later; }
+.steps li:not(.done) .new-tab { animation-name: arrive; }
+.steps li:not(.done) .name { animation-name: type; animation-timing-function: steps(5); }
+.steps li:not(.done) .finish { animation-name: arrive; }
+@keyframes talk { 0%, 45%, 100% { transform: scaleY(.35); } 8%, 24%, 38% { transform: scaleY(1); } 16%, 31% { transform: scaleY(.55); } }
+@keyframes write { 0%, 40% { stroke-dashoffset: 50; } 65%, 100% { stroke-dashoffset: 0; } }
+@keyframes press { 0%, 8% { opacity: 0; transform: scale(2); } 18% { opacity: 1; transform: scale(1); } 24% { transform: scale(.7); } 34%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes press-later { 0%, 58% { opacity: 0; transform: scale(2); } 68% { opacity: 1; transform: scale(1); } 74% { transform: scale(.7); } 84%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes arrive { 0%, 26% { opacity: 0; } 34%, 100% { opacity: 1; } }
+@keyframes type { 0%, 32% { clip-path: inset(0 100% 0 0); } 56%, 100% { clip-path: inset(0 0 0 0); } }
+
+/* Privacy */
+
+.reading { width: min(38rem, 100vw - 2.5rem); margin: auto; padding: 2rem 0 4rem; }
+.reading h1 { margin: 1.5rem 0 1rem; }
+.reading h2 { margin: 2rem 0 .25rem; font: 1.1875rem/1.35 "Special Elite", monospace; }
+.reading p { margin: 0 0 .75rem; }
+
+@media (max-width: 34rem) {
+  .steps > li { grid-template-columns: 5.5rem 1fr; gap: .875rem; align-items: start; }
+  .guide { padding-bottom: 21rem; }
+}

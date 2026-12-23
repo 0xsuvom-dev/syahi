@@ -5,8 +5,6 @@ import { test } from "node:test";
 import { transcribe } from "../../web/js/server.js";
 
 test("no internet is recognised, with or without a reachable server", async () => {
-  const saved = new Map();
-  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
   const failsWith = async (onLine, answer, code) => {
     Object.defineProperty(globalThis, "navigator", { value: { onLine }, configurable: true });
     globalThis.fetch = answer;

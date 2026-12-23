@@ -1,13 +1,16 @@
 // What the browser checks share: a real server, a real Chrome and a very small client for it.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { createSupabase, listen, SECRET } from "./pretend.js";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 export const folder = mkdtempSync(join(tmpdir(), "syahi-check-"));
 const processes = [];
+const closing = [];
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const step = (name) => console.log(`ok  ${name}`);
 
@@ -64,6 +67,36 @@ export async function startServer(port, args = [], env = {}) {
   return server;
 }
 
+/** The site with a pretend Supabase behind it. */
+export async function startWithAccounts(port, groq, args = []) {
+  const world = createSupabase();
+  const [accounts, ai] = await Promise.all([listen(world.answer), listen(groq)]);
+  closing.push(accounts, ai);
+  const env = { SUPABASE_URL: accounts.url, SUPABASE_SECRET_KEY: SECRET, KEY_SECRET: randomBytes(32).toString("base64"), GROQ_URL: ai.url };
+  return { world, env, server: await startServer(port, args, env) };
+}
+
+/** Sign in without the screens, from any page of the site. Returns the account's ID. */
+export async function signInQuietly(page, site, { email, password }, key) {
+  await page.send("Page.navigate", { url: `${site}/icon.svg` });
+  await until("the site", () => page.read("location.pathname === '/icon.svg'"));
+  return page.read(`(async () => {
+    const send = async (method, path, body) => (await fetch(path, { method, body: JSON.stringify(body) })).json();
+    const { id } = await send("POST", "/auth/signin", ${JSON.stringify({ email, password })});
+    ${key ? `await send("PUT", "/api/key", ${JSON.stringify({ key })});` : ""}
+    return id;
+  })()`);
+}
+
+/** A pretend microphone that plays the Mac's built-in voice, over and over. */
+export function pretendMicrophone() {
+  const file = join(folder, "mic.wav");
+  execFileSync("say", ["-o", file, "--file-format=WAVE", "--data-format=LEI16@16000",
+    "one two three four five six seven eight nine ten eleven twelve"]);
+  return ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${file}`,
+    "--disable-features=AudioServiceSandbox"]; // otherwise Chrome can't read that file
+}
+
 /** Each `profile` is a separate browser, with its own storage. */
 export const openChrome = (profile, args = []) => run(CHROME, ["--headless=new", "--remote-debugging-port=0",
   `--user-data-dir=${join(folder, profile)}`, "--no-first-run", "--window-size=1280,860", ...args, "about:blank"]);
@@ -85,7 +118,7 @@ export const presser = (page) => async (name, code = name, modifiers = 0) => {
 };
 
 /** Runs the check, reports, and cleans up whatever happened. */
-export async function finish(check, message, close = () => {}) {
+export async function finish(check, message) {
   let failed = !existsSync(CHROME);
   if (failed) console.error(`Chrome not found at ${CHROME}. Set CHROME to its location.`);
   else {
@@ -100,7 +133,7 @@ export async function finish(check, message, close = () => {}) {
   for (const child of processes) {
     try { process.kill(-child.pid); } catch { /* already gone */ }
   }
-  close();
+  for (const each of closing) each.close();
   await wait(500);
   rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   process.exit(failed ? 1 : 0);

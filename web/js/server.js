@@ -1,6 +1,8 @@
-// Requests to Syahi's own server. No key is needed or known here.
+// Requests to Syahi's own server. A Groq key passes through here once, when it is connected, and is
+// never kept. The session is in cookies that no script can read.
 
-const TIMEOUTS = { transcribe: 60_000, write: 25_000, edit: 25_000 }; // uploading 5 minutes of sound can be slow
+const TIMEOUTS = { "/api/transcribe": 60_000 }; // uploading 5 minutes of sound can be slow
+const TIMEOUT = 25_000;
 
 export class ServerError extends Error {
   constructor(code, wait) {
@@ -10,25 +12,20 @@ export class ServerError extends Error {
   }
 }
 
-/** A random ID for the daily limit. It says nothing about who you are. */
-function deviceId() {
-  let id = localStorage.getItem("syahi.device");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("syahi.device", id);
-  }
-  return id;
-}
+let account = null;
+/** Every request then says which account this tab shows, in case another tab has changed it. */
+export const useAccount = (id) => { account = id; };
 
-async function post(job, body, signal) {
+async function ask(method, path, body, signal) {
+  const limit = AbortSignal.timeout(TIMEOUTS[path] ?? TIMEOUT);
   let response;
   let reply;
   try {
-    response = await fetch(`/api/${job}`, {
-      method: "POST",
-      headers: { "X-Device": deviceId() },
-      body,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUTS[job])]),
+    response = await fetch(path, {
+      method,
+      headers: account ? { "X-Account": account } : {},
+      body: body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
     });
     reply = await response.json();
   } catch {
@@ -36,15 +33,29 @@ async function post(job, body, signal) {
   }
   if (!response.ok) {
     // While testing, the server is on this Mac and answers even when the internet is off.
-    const offline = reply.error === "failed" && !navigator.onLine;
+    const offline = ["failed", "accounts-down"].includes(reply.error) && !navigator.onLine;
     throw new ServerError(offline ? "offline" : reply.error, reply.retryAfter);
   }
   return reply;
 }
 
-export const transcribe = (wav, signal) => post("transcribe", wav, signal);
-export const write = (transcript, signal) => post("write", JSON.stringify({ transcript }), signal);
+// The AI
 
-export function edit({ title, nodes, edges }, transcript, previous, signal) {
-  return post("edit", JSON.stringify({ chart: { title, nodes, edges }, transcript, previous }), signal);
-}
+export const transcribe = (wav, signal) => ask("POST", "/api/transcribe", wav, signal);
+export const write = (transcript, signal) => ask("POST", "/api/write", { transcript }, signal);
+export const edit = ({ title, nodes, edges }, transcript, previous, signal) =>
+  ask("POST", "/api/edit", { chart: { title, nodes, edges }, transcript, previous }, signal);
+
+// The account
+
+export const me = () => ask("GET", "/api/me");
+export const signUp = (email, password) => ask("POST", "/auth/signup", { email, password });
+export const sendAgain = (email) => ask("POST", "/auth/again", { email });
+export const signIn = (email, password) => ask("POST", "/auth/signin", { email, password });
+export const signOut = (everywhere) => ask("POST", "/auth/signout", { everywhere });
+export const confirmed = (token) => ask("POST", "/auth/confirm", { token });
+export const forgotPassword = (email) => ask("POST", "/auth/forgot", { email });
+export const resetPassword = (token, password) => ask("POST", "/auth/reset", { token, password });
+export const connectKey = (key) => ask("PUT", "/api/key", { key });
+export const removeKey = () => ask("DELETE", "/api/key");
+export const deleteAccount = (password) => ask("DELETE", "/api/me", { password });

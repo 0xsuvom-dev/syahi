@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-paper="cream" data-ink="black">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy - Syahi</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pages.css">
+  <script type="module" src="/js/paper.js"></script>
+</head>
+<body>
+  <canvas id="texture" aria-hidden="true"></canvas>
+  <main class="reading">
+    <p class="wordmark"><a href="/">syahi</a></p>
+    <h1>Privacy</h1>
+    <p>Syahi has no analytics and no advertising. You must be 18 or over to use it, because Groq requires it.</p>
+    <h2>Your voice</h2>
+    <p>Each recording goes to Syahi's server and then to Groq, which turns it into text. The text goes to Groq too when it needs tidying. Syahi stores neither the recording nor the text, and writes neither to its logs. Groq handles them under its own <a href="https://groq.com/privacy-policy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
+    <h2>Your letters</h2>
+    <p>Letters are kept only in the browser you wrote them in, separately for each account. They are not encrypted there, and they stay when you sign out. On a shared computer, delete them before you leave. Clearing the browser's data deletes them, so download a backup now and then.</p>
+    <h2>Your account</h2>
+    <p>Your email address and a scrambled form of your password (a hash) are kept by Supabase, the service that runs Syahi's accounts. Syahi counts your recordings for one day, to limit abuse.</p>
+    <h2>Your Groq key</h2>
+    <p>Your key is encrypted before it is stored, never shown again, and used only for your recordings. The secret that unlocks it is kept apart from the database. Whoever runs Syahi's server could technically use it, so you can remove it in Settings, or delete it at Groq, whenever you like.</p>
+    <h2>Leaving</h2>
+    <p>Settings has "Delete my account". It removes your account, your key and the letters in that browser at once. Letters in other browsers stay there until you delete them.</p>
+  </main>
+</body>
+</html>

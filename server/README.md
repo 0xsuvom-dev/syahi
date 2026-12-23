@@ -1,7 +1,8 @@
 # Syahi website and server
 
-The site is in `web/`. This folder holds the small server that hosts it and talks to Groq, so users
-never need a key. For now it runs on your Mac only.
+The site is in `web/`. This folder holds the small server that hosts it. The server looks after
+accounts (with Supabase), keeps each user's Groq key encrypted, and talks to Groq with it. For now it
+runs on your Mac only.
 
 ## 1. Install (once)
 
@@ -10,13 +11,35 @@ cd ~/Desktop/syahi/server
 npm install
 ```
 
-## 2. Load your Groq key (each new Terminal window)
+## 2. Set up Supabase (once)
 
-Press Return, paste the key (nothing shows), and press Return again.
+1. Go to <https://supabase.com/dashboard>, sign in, and press **New project**. Name it `syahi`, let it make a database password, save that in your password manager, pick the region nearest you, and create it. Wait until it is ready.
+2. Open **SQL Editor**, start a new query, paste everything from `server/supabase/setup.sql`, and press **Run**. It should say "Success".
+3. Open **Authentication > Sign In / Providers > Email**. Check that Email is on and **Confirm email** is on. Set the minimum password length to **10**. Save.
+4. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:8787`. Under **Redirect URLs**, add `http://localhost:8787/**`. Save.
+5. Open **Authentication > Rate Limits** and turn on **Enable IP address forwarding**.
+6. Open **Settings > API Keys**. Find the **secret key**, which starts with `sb_secret_`. If there is none, create one. Never put it in a file, a chat or a message.
+7. In Terminal, run the line below. It asks for the project's URL (`https://` + project ID + `.supabase.co`) and the secret key, then makes the secret that encrypts Groq keys. All three go into your Mac's Keychain, not into a file.
 
-```sh
-read -s "GROQ_API_KEY?Groq key: " && export GROQ_API_KEY
-```
+   ```sh
+   npm run setup
+   ```
+
+8. Check it. Every line should say `ok`.
+
+   ```sh
+   npm run check:supabase
+   ```
+
+9. Copy the encryption secret into your password manager. This puts it on the clipboard without showing it. If it is ever lost, everyone has to connect their Groq key again.
+
+   ```sh
+   security find-generic-password -s syahi-key-secret -w | pbcopy
+   ```
+
+Supabase's built-in emails go only to people on your Supabase team, so sign up with the email you use
+for Supabase. It sends 2 an hour. To invite others you need an email service and a domain (milestone 11).
+A free project pauses after a week without use; press **Restore** in the dashboard.
 
 ## 3. Start
 
@@ -26,29 +49,36 @@ npm start
 
 Open <http://localhost:8787> in your browser. Press `Ctrl+C` in Terminal to stop.
 
-Each recording uses one speech request, and usually one writing request, from your Groq account.
-
-## Checks (no key needed)
+## Checks (no accounts or keys needed)
 
 ```sh
-npm test                # the rules, limits and failures
-npm run check:browser   # the whole thing in Chrome, with a pretend microphone and Groq (Mac only)
-npm run check:letters   # letters, stamps, saving and backups in real Chrome, no key needed
+npm test                 # the rules, accounts, keys, limits and failures
+npm run check:browser    # recording and typing in Chrome, with a pretend microphone, Groq and Supabase (Mac only)
+npm run check:letters    # letters, stamps, saving and backups in Chrome
+npm run check:accounts   # a first visit from sign-up to typed words, two accounts, and a search for leaked keys
 ```
 
 ## Where things are
 
 | File | Purpose |
 |---|---|
-| `src/api.js` | Checks each request and runs the three jobs: `transcribe`, `write` and `edit` |
-| `src/groq.js` | Talks to Groq. The only file that uses the key |
+| `src/api.js` | Every address the page can ask for, and the three AI jobs: `transcribe`, `write` and `edit` |
+| `src/accounts.js` | Signing up, in and out, new passwords, connecting a key, deleting an account |
+| `src/session.js` | The sign-in cookies, and who is asking |
+| `src/keys.js` | Encrypts and decrypts Groq keys |
+| `src/supabase.js` | Talks to Supabase. The only file that uses its secret key |
+| `src/groq.js` | Talks to Groq with the user's key |
 | `src/contracts.js` | Prompts and schemas, kept the same as `bench/contracts.py` |
-| `src/usage.js` | Daily limits. Set the numbers in `wrangler.jsonc` |
+| `src/usage.js` | Counts today's recordings. Set the limit in `wrangler.jsonc` |
+| `supabase/setup.sql` | The table of encrypted keys, which only the server can read |
+| `test/pretend.js` | A pretend Supabase and Groq for the checks |
+| `../web/js/signin.js`, `../web/js/key.js` | The sign-in page and the key guide |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
 | `../web/js/recorder.js` | The microphone |
 | `../web/js/page.js` | The letter on the paper: typing out, rolling, the capsule |
 | `../web/js/texture.js` | Paints the paper, the machine behind it and the lamp's dark room |
-| `../web/js/store.js` | Saves letters in the browser |
+| `../web/js/store.js` | Saves letters in the browser, separately for each account |
 | `../web/js/core/` | Rules that need no browser: the letter, undo, flowchart layout, sounds, voice ink |
 
-Recordings and text are never saved or logged. The server keeps only today's counts.
+Recordings and text are never saved or logged. The server keeps only today's counts, and Supabase keeps
+the email, a password hash and the encrypted Groq key.

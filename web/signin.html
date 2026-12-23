@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-paper="cream" data-ink="black">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in - Syahi</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pages.css">
+  <script type="module" src="/js/signin.js"></script>
+</head>
+<body>
+  <canvas id="texture" aria-hidden="true"></canvas>
+  <main id="page">
+    <div class="typed">
+      <p class="wordmark">syahi</p>
+      <h1 id="title" tabindex="-1">Sign in</h1>
+      <p id="intro"></p>
+      <form id="form">
+        <label id="email-field" class="field">Email
+          <input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"></label>
+        <div id="password-field" class="field"><label for="password" id="password-label">Password</label>
+          <input id="password" name="password" type="password" maxlength="200" aria-describedby="hint">
+          <button id="show" class="small-button" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
+        <p id="hint"></p>
+      </form>
+      <p id="problem" class="problem" role="alert"></p>
+    </div>
+    <div class="rod" aria-hidden="true"><div id="shell"><i id="light"></i><span id="capsule-label">syahi</span></div></div>
+    <div class="under">
+      <button id="go" class="main-button" form="form">Sign in</button>
+      <a id="onward" class="main-button" href="/signin" hidden>Sign in</a>
+      <p id="links"></p>
+      <p id="adults">You must be 18 or over to use Syahi, because Groq requires it. <a href="/privacy">Privacy</a></p>
+    </div>
+  </main>
+  <noscript>Syahi needs JavaScript.</noscript>
+</body>
+</html>

@@ -18,8 +18,16 @@
     <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
     <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
       into text. <span data-app-name>Syahi</span> does not store them.</p>
+    <p>The letters you write stay in this browser. <a href="/privacy">More on privacy</a></p>
     <button id="allow" class="main-button" type="button">Allow the microphone</button>
+    <button id="only-type" class="main-button quiet" type="button">Just type for now</button>
     <p id="welcome-status" role="alert"></p>
+  </main>
+
+  <main id="closed" class="notice" hidden>
+    <h1 data-app-name>Syahi</h1>
+    <p id="closed-why" role="alert"></p>
+    <a class="main-button" href="/">Try again</a>
   </main>
 
   <main id="desk" hidden>
@@ -31,7 +39,7 @@
         <h1 id="home-title"><span id="wordmark">syahi</span> <span id="home-part">Your letters</span></h1>
         <input id="search" type="search" placeholder="Search your letters" aria-label="Search your letters" autocomplete="off">
         <div id="letters"></div>
-        <p id="kept">Letters are kept in this browser only. Clearing its data deletes them, so download a backup now and then.</p>
+        <p id="kept">Letters are kept in this browser only, for your account. Clearing its data deletes them, so download a backup now and then.</p>
       </div>
     </section>
     <canvas id="machine" aria-hidden="true"></canvas>
@@ -63,6 +71,7 @@
       <div id="actions">
         <button id="talk" class="main-button" type="button" aria-describedby="status">Hold to talk</button>
         <button id="retry" class="main-button" type="button" hidden>Retry</button>
+        <a id="help" class="main-button quiet" target="_blank" rel="noopener" hidden></a>
         <button id="discard" class="main-button quiet" type="button" hidden>Discard</button>
       </div>
       <div id="toolbar" role="toolbar" aria-label="Page tools">
@@ -99,7 +108,40 @@
         <label><input id="set-sounds" type="checkbox"> Typewriter sounds</label>
         <label><input id="set-strike" type="checkbox"> Backspace strikes the letter through, instead of erasing it</label>
         <label><input id="set-quick" type="checkbox"> Handle simple English and commands like "undo that" at once, without the writing AI</label>
+        <section id="account" aria-labelledby="account-title">
+          <h3 id="account-title">Your account</h3>
+          <p id="account-email"></p>
+          <p><span id="account-key"></span><br><span id="account-today"></span></p>
+          <div class="choices">
+            <a id="replace-key" class="small-button" href="/key"></a>
+            <button id="remove-key" class="small-button" type="button">Remove key</button>
+          </div>
+          <div class="choices">
+            <button id="sign-out" class="small-button" type="button">Sign out</button>
+            <button id="sign-out-everywhere" class="small-button" type="button">Sign out everywhere</button>
+          </div>
+          <div class="choices">
+            <a class="small-button" href="/privacy" target="_blank" rel="noopener">Privacy</a>
+            <button id="delete-account" class="small-button" type="button">Delete my account</button>
+          </div>
+          <p id="account-problem" role="alert"></p>
+        </section>
         <button class="main-button">Done</button>
+      </form>
+    </dialog>
+
+    <dialog id="leaving" aria-labelledby="leaving-title">
+      <form id="leaving-form">
+        <h2 id="leaving-title">Delete your account?</h2>
+        <p>This removes your account, your Groq key and the letters in this browser, at once and for ever.</p>
+        <button id="leaving-backup" class="small-button" type="button">Download a backup first</button>
+        <label class="field">Your password
+          <input id="leaving-password" type="password" autocomplete="current-password" required></label>
+        <p id="leaving-problem" role="alert"></p>
+        <div class="choices">
+          <button id="leaving-now" class="main-button danger">Delete my account</button>
+          <button id="leaving-cancel" class="main-button quiet" type="button">Keep it</button>
+        </div>
       </form>
     </dialog>
 

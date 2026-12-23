@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "test -n \"$GROQ_API_KEY\" || { echo 'Load your Groq key first. See server/README.md, step 2.'; exit 1; }; CLOUDFLARE_INCLUDE_PROCESS_ENV=true wrangler dev",
+    "setup": "sh setup.sh",
+    "start": "sh with-secrets.sh wrangler dev",
     "test": "node --test test/*.test.js",
+    "check:supabase": "sh with-secrets.sh node test/supabase-check.js",
     "check:browser": "node test/browser-check.js",
-    "check:letters": "node test/letters-check.js"
+    "check:letters": "node test/letters-check.js",
+    "check:accounts": "node test/accounts-check.js"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"

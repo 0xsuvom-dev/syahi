@@ -9,7 +9,7 @@ import { saveFiles, textFile } from "./files.js";
 import { listenForHold } from "./hold.js";
 import { createHome } from "./home.js";
 import { listenForTyping } from "./keyboard.js";
-import { sentence } from "./messages.js";
+import { problem, sentence } from "./messages.js";
 import { createPage } from "./page.js";
 import { askForMicrophone, createRecorder } from "./recorder.js";
 import * as server from "./server.js";
@@ -17,7 +17,7 @@ import { createSession } from "./session.js";
 import { layOutPrint, makePicture, makeStory } from "./sheet.js";
 import { createSounds } from "./sounds.js";
 import { drawStamp, STAMP_NAMES } from "./stamps.js";
-import { createSaver, openLast, openLetter, release } from "./store.js";
+import { createSaver, openLast, openLetter, release, rememberOpen, useAccount, wipe } from "./store.js";
 import { paintDark, paintMachine, paintPaper } from "./texture.js";
 import { WAV_RATE } from "./wav.js";
 
@@ -242,7 +242,7 @@ const home = createHome({
       if (letter === "elsewhere") return note("That letter is open in another tab.");
       if (letter === "missing") return home.open();
       insertLetter(letter);
-      localStorage.setItem("syahi.lastOpen", id);
+      rememberOpen(id);
     }
     setView("letter");
   },
@@ -391,6 +391,14 @@ function lamp(lit) {
   return lit ? "lamp-on" : "lamp-off";
 }
 
+/** Where a failure can be put right. It opens in a new tab, so the recording stays here for Retry. */
+const HELP = {
+  "no-key": ["/key", "Connect a key"],
+  "key-refused": ["/key", "Connect a key"],
+  "key-not-allowed": ["/key", "Connect a key"],
+  "signed-out": ["/signin", "Sign in"],
+};
+
 const session = createSession({
   recorder: createRecorder({ onLevel: pointNeedle }),
   server,
@@ -401,6 +409,9 @@ const session = createSession({
     document.body.dataset.state = state;
     find("retry").hidden = find("discard").hidden = state !== "failed";
     find("talk").hidden = state === "failed";
+    const [place, words] = (state === "failed" && HELP[message.code]) || [];
+    find("help").hidden = !place;
+    if (place) Object.assign(find("help"), { href: place, textContent: words });
   },
   chooseTarget,
   understand: (transcript, chart) => (settings.quick ? understand(transcript, chart) : null),
@@ -475,7 +486,98 @@ on("voice", () => {
   note(voiceInkOn ? "Voice ink on. Louder words are darker." : "Voice ink off. The ink is even.");
 });
 on("lamp", toggleLamp);
-on("settings", () => find("options").showModal());
+
+// The account
+
+let me = null; // { id, email, key, today }; key is null or { last4 }
+const ACCOUNT = "syahi.account"; // the ID of whoever is signed in, so other tabs notice a change
+
+function showAccount() {
+  find("account-email").textContent = me.email ?? "";
+  find("account-key").textContent = me.key ? `Groq key ending in ${me.key.last4}` : "No Groq key connected";
+  find("account-today").textContent = me.today === undefined ? ""
+    : `${me.today} ${me.today === 1 ? "recording" : "recordings"} today. Groq's free plan allows about 100 a day.`;
+  find("replace-key").textContent = me.key ? "Replace key" : "Connect a key";
+  find("remove-key").hidden = !me.key;
+}
+async function refreshAccount() {
+  me = { ...me, ...await server.me() };
+  showAccount();
+}
+const tell = (id, text) => { find(id).textContent = text; };
+
+on("settings", () => {
+  tell("account-problem", "");
+  showAccount();
+  find("options").showModal();
+  refreshAccount().catch((error) => tell("account-problem", problem(error)));
+});
+on("remove-key", async () => {
+  try {
+    await server.removeKey();
+    me.key = null;
+    showAccount();
+    tell("account-problem", "Removed from Syahi. You can also delete it at console.groq.com/keys.");
+  } catch (error) {
+    tell("account-problem", problem(error));
+  }
+});
+
+async function leave(everywhere) {
+  if (session.state !== "idle") return tell("account-problem", "Finish or discard your recording first.");
+  try {
+    await saver.flush();
+    await server.signOut(everywhere);
+    localStorage.removeItem(ACCOUNT);
+    location.replace("/signin");
+  } catch (error) {
+    tell("account-problem", problem(error));
+  }
+}
+on("sign-out", () => leave(false));
+on("sign-out-everywhere", () => leave(true));
+
+on("delete-account", () => {
+  find("options").close();
+  find("leaving-password").value = "";
+  tell("leaving-problem", "");
+  find("leaving").showModal();
+});
+on("leaving-cancel", () => find("leaving").close());
+on("leaving-backup", async () => {
+  try {
+    tell("leaving-problem", await home.backUp());
+  } catch {
+    tell("leaving-problem", "This browser couldn't read your letters. Close this window and try Back up in Your letters.");
+  }
+});
+find("leaving-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  find("leaving-now").disabled = true;
+  try {
+    await server.deleteAccount(find("leaving-password").value);
+    localStorage.removeItem(ACCOUNT);
+    await wipe().catch(() => {});
+    location.replace("/signin?deleted");
+  } catch (error) {
+    tell("leaving-problem", error.code === "wrong-password" ? "That password is wrong. Nothing was deleted." : problem(error));
+    find("leaving-now").disabled = false;
+  }
+});
+
+/** Another tab signed out, or signed in as someone else: this one must not keep showing these letters. */
+addEventListener("storage", ({ key, newValue }) => {
+  if (key === ACCOUNT && me && newValue !== me.id) saver.flush().finally(() => location.reload());
+});
+document.addEventListener("visibilitychange", () => { // perhaps a key was connected in another tab
+  if (!document.hidden && me && !me.key) refreshAccount().catch(() => {});
+});
+
+function startTalking() {
+  if (view === "clean") return;
+  if (me.key) session.press();
+  else location.assign("/key");
+}
 
 // Saving and copying
 
@@ -592,7 +694,7 @@ async function openDesk() {
     dress(history.current.style);
     page.resize();
   });
-  listenForHold(find("talk"), { ...session, press: () => { if (view !== "clean") session.press(); } });
+  listenForHold(find("talk"), { ...session, press: startTalking });
   listenForTyping(find("keys"), {
     isActive: () => view === "letter",
     onText: type,
@@ -610,11 +712,8 @@ async function openDesk() {
   document.body.dataset.ready = "yes";
 }
 
-if (localStorage.getItem("syahi.welcomed")) {
-  openDesk();
-} else {
+function welcome() {
   find("welcome").hidden = false;
-  paintPaper(find("texture"), "cream");
   on("allow", async () => {
     find("welcome-status").textContent = "";
     try {
@@ -625,4 +724,33 @@ if (localStorage.getItem("syahi.welcomed")) {
       find("welcome-status").textContent = sentence("idle", error);
     }
   });
+  on("only-type", openDesk);
 }
+
+async function start() {
+  try {
+    me = await server.me();
+    localStorage.setItem(ACCOUNT, me.id);
+  } catch (error) {
+    if (error.code === "signed-out") return location.replace("/signin");
+    // The letters are on this device, so open them anyway. The key is checked when it is used.
+    const id = localStorage.getItem(ACCOUNT);
+    if (!id) {
+      find("closed").hidden = false;
+      find("closed-why").textContent = problem(error);
+      return;
+    }
+    me = { id, key: { last4: "…" } };
+    say(problem(error));
+  }
+  server.useAccount(me.id);
+  useAccount(me.id);
+  if (localStorage.getItem("syahi.welcomed")) await openDesk();
+  else welcome();
+}
+
+paintPaper(find("texture"), "cream");
+localStorage.removeItem("syahi.device"); // from before there were accounts
+// A link from an email lands here if Supabase doesn't know the sign-in page's address.
+if (/[#&](access_token|error_code)=/.test(location.hash)) location.replace(`/signin${location.hash}`);
+else start();

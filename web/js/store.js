@@ -1,8 +1,7 @@
-// Letters live in this browser only, in IndexedDB.
+// Letters live in this browser only, in IndexedDB, with a separate database for each account.
 
 import { isBlank } from "./core/letter.js";
 
-const LAST_OPEN = "syahi.lastOpen";
 const SAVE_AFTER = 300; // milliseconds after the last change
 
 const done = (request) => new Promise((resolve, reject) => {
@@ -10,31 +9,58 @@ const done = (request) => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+let account = null;
+/** Must be called before anything else here. */
+export const useAccount = (id) => { account = id; };
+const lastOpen = () => `syahi.lastOpen.${account}`;
+export const rememberOpen = (id) => localStorage.setItem(lastOpen(), id);
+
 /**
  * Each record is { id, letter, version, unsent }. The last two are for syncing (PRD 4.9): the version
  * the account last had, 0 for never, and whether this device has changes it hasn't sent.
  */
 let database = null;
 function openDatabase() {
-  database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open("syahi", 2);
-    request.onupgradeneeded = ({ oldVersion }) => {
-      if (!oldVersion) return request.result.createObjectStore("letters", { keyPath: "id" });
-      const cursor = request.transaction.objectStore("letters").openCursor(); // version 1 kept bare letters
-      cursor.onsuccess = () => {
-        const at = cursor.result;
-        if (!at) return;
-        at.update({ id: at.value.id, letter: at.value, version: 0, unsent: true });
-        at.continue();
-      };
-    };
-    request.onsuccess = () => {
-      request.result.onversionchange = () => request.result.close();
-      resolve(request.result);
-    };
-    request.onerror = () => reject(request.error);
-  });
+  database ??= (async () => {
+    const opening = indexedDB.open(`syahi-${account}`, 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore("letters", { keyPath: "id" });
+    const db = await done(opening);
+    db.onversionchange = () => db.close();
+    await adoptOldLetters(db);
+    return db;
+  })();
   return database;
+}
+
+/** Letters written before there were accounts go to the first account that signs in here. */
+async function adoptOldLetters(db) {
+  const opening = indexedDB.open("syahi");
+  opening.onupgradeneeded = () => opening.transaction.abort(); // there are none, so don't make a database
+  let old;
+  try {
+    old = await done(opening);
+  } catch {
+    return;
+  }
+  const records = await done(old.transaction("letters").objectStore("letters").getAll());
+  old.close();
+  const saving = db.transaction("letters", "readwrite");
+  for (const record of records) { // the oldest version kept bare letters
+    saving.objectStore("letters").put(record.letter ? record : { id: record.id, letter: record, version: 0, unsent: true });
+  }
+  await new Promise((resolve, reject) => { saving.oncomplete = resolve; saving.onabort = () => reject(saving.error); });
+  const last = localStorage.getItem("syahi.lastOpen");
+  if (last) rememberOpen(last);
+  localStorage.removeItem("syahi.lastOpen");
+  indexedDB.deleteDatabase("syahi");
+}
+
+/** Remove every trace of this account from this browser. */
+export async function wipe() {
+  const db = await database?.catch(() => null);
+  db?.close();
+  localStorage.removeItem(lastOpen());
+  await done(indexedDB.deleteDatabase(`syahi-${account}`));
 }
 
 const letters = async (mode) =>
@@ -92,7 +118,8 @@ export async function openLetter(id) {
 
 /** The letter that was open last, unless another tab has it. */
 export async function openLast() {
-  const id = localStorage.getItem(LAST_OPEN);
+  await openDatabase(); // first, because it may bring in letters from before there were accounts
+  const id = localStorage.getItem(lastOpen());
   const letter = id ? await openLetter(id) : null;
   return typeof letter === "string" ? null : letter;
 }
@@ -149,7 +176,7 @@ export function createSaver(onProblem) {
   return {
     save(letter) {
       waiting.set(letter.id, letter);
-      if (!isBlank(letter)) localStorage.setItem(LAST_OPEN, letter.id);
+      if (!isBlank(letter)) rememberOpen(letter.id);
       clearTimeout(timer);
       timer = setTimeout(flush, SAVE_AFTER);
     },

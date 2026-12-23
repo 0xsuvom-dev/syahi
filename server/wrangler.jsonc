@@ -7,15 +7,14 @@
   // No request logs. The PRD forbids keeping anything about what people say.
   "observability": { "enabled": false },
 
-  // The site. Only /api/ addresses run the Worker.
-  "assets": { "directory": "../web", "run_worker_first": ["/api/*"] },
+  // The site. Only /api/ and /auth/ addresses run the Worker.
+  "assets": { "directory": "../web", "run_worker_first": ["/api/*", "/auth/*"] },
 
-  // Recordings per day (PRD section 6). Groq's free limit is 100 a day for everyone together.
-  // One device may use it all while only I am testing; milestone 8 replaces both limits.
-  "vars": { "DEVICE_LIMIT": 95, "TOTAL_LIMIT": 95 },
+  // The most recordings a day for one account, to stop abuse. Groq's own limit is usually reached first.
+  "vars": { "DAILY_LIMIT": 200 },
 
   "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }]
 
-  // The Groq key is a secret called GROQ_API_KEY. It is never written in this file.
+  // Never written in this file: SUPABASE_URL, SUPABASE_SECRET_KEY and KEY_SECRET. See README.md.
 }

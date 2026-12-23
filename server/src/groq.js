@@ -1,4 +1,5 @@
-// Requests to Groq. This is the only file that touches the key.
+// Requests to Groq, with the user's own key. `groq` is { url, key }; url is only set in tests.
+// Never log a request, the key or Groq's error text.
 
 import { COMPOSE_PROMPT, COMPOSE_SCHEMA, EDIT_PROMPT, EDIT_SCHEMA, SPEECH_PROMPT } from "./contracts.js";
 
@@ -9,7 +10,7 @@ const TIMEOUT = 20_000;
 const LONG_WAIT = 120; // seconds; a longer wait means Groq's daily limit is used up
 
 export class GroqError extends Error {
-  /** code: "busy", "total-limit", "trouble" or "failed" */
+  /** code: "busy", "used-up", "key-refused", "key-not-allowed" or "failed" */
   constructor(code, retryAfter = null) {
     super(code);
     this.code = code;
@@ -17,17 +18,14 @@ export class GroqError extends Error {
   }
 }
 
-async function send(env, path, options) {
-  if (!env.GROQ_API_KEY) {
-    console.error("GROQ_API_KEY is not set");
-    throw new GroqError("trouble");
-  }
+async function send(groq, path, options = {}) {
   let response;
   try {
-    response = await fetch((env.GROQ_URL ?? GROQ_URL) + path, {
+    response = await fetch((groq.url ?? GROQ_URL) + path, {
       ...options,
-      method: "POST",
-      headers: { ...options.headers, Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      redirect: "manual", // never carry the key to another address
+      method: options.body ? "POST" : "GET",
+      headers: { ...options.headers, Authorization: `Bearer ${groq.key}` },
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (response.ok) return await response.json();
@@ -40,13 +38,19 @@ async function send(env, path, options) {
   console.error("Groq answered with status", response.status);
   if (response.status === 429) {
     const wait = Math.ceil(Number(response.headers.get("retry-after")) || 10);
-    throw wait > LONG_WAIT ? new GroqError("total-limit") : new GroqError("busy", wait);
+    throw wait > LONG_WAIT ? new GroqError("used-up", wait) : new GroqError("busy", wait);
   }
-  const keyProblem = response.status === 401 || response.status === 403;
-  throw new GroqError(keyProblem ? "trouble" : "failed");
+  throw new GroqError({ 401: "key-refused", 403: "key-not-allowed" }[response.status] ?? "failed");
 }
 
-export async function transcribe(env, wav) {
+/** Throws unless Groq accepts the key for both models. Uses none of the daily allowance. */
+export async function checkKey(env, key) {
+  const { data } = await send({ url: env.GROQ_URL, key }, "/models");
+  const models = new Set(data?.map(({ id }) => id));
+  if (!models.has(SPEECH_MODEL) || !models.has(WRITER_MODEL)) throw new GroqError("key-not-allowed");
+}
+
+export async function transcribe(groq, wav) {
   const form = new FormData();
   form.append("file", new Blob([wav], { type: "audio/wav" }), "clip.wav");
   form.append("model", SPEECH_MODEL);
@@ -55,13 +59,13 @@ export async function transcribe(env, wav) {
   form.append("temperature", "0");
   form.append("language", "en"); // for Hinglish too: see bench/README.md
   form.append("prompt", SPEECH_PROMPT);
-  const reply = await send(env, "/audio/transcriptions", { body: form });
+  const reply = await send(groq, "/audio/transcriptions", { body: form });
   return { text: reply.text ?? "", words: reply.words ?? [] };
 }
 
 /** Ask the writing model for JSON in the given shape. */
-async function ask(env, { prompt, message, name, schema, longest }) {
-  const reply = await send(env, "/chat/completions", {
+async function ask(groq, { prompt, message, name, schema, longest }) {
+  const reply = await send(groq, "/chat/completions", {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: WRITER_MODEL,
@@ -88,15 +92,15 @@ async function ask(env, { prompt, message, name, schema, longest }) {
   }
 }
 
-export async function write(env, transcript) {
-  const { pieces } = await ask(env, { prompt: COMPOSE_PROMPT, message: transcript,
+export async function write(groq, transcript) {
+  const { pieces } = await ask(groq, { prompt: COMPOSE_PROMPT, message: transcript,
     name: "pieces", schema: COMPOSE_SCHEMA, longest: 4096 });
   return pieces;
 }
 
 /** `previous` is { command, question } when the speaker is answering a question. */
-export function edit(env, chart, transcript, previous) {
-  return ask(env, { prompt: EDIT_PROMPT, message: editMessage(chart, transcript, previous),
+export function edit(groq, chart, transcript, previous) {
+  return ask(groq, { prompt: EDIT_PROMPT, message: editMessage(chart, transcript, previous),
     name: "diagram_edit", schema: EDIT_SCHEMA, longest: 2048 });
 }
 

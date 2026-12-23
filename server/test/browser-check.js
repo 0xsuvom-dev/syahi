@@ -3,14 +3,12 @@
 // SCREENSHOTS=folder saves pictures along the way.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { join } from "node:path";
 import { wavSeconds } from "../src/wav.js";
-import { finish, folder, openChrome, openPage, presser, startServer, step, until, wait, whenStuck } from "./chrome.js";
+import { finish, openChrome, openPage, presser, pretendMicrophone, signInQuietly, startWithAccounts, step, until, wait, whenStuck } from "./chrome.js";
+import { addUser, GOOD_KEY as KEY, groqModels } from "./pretend.js";
 
-const KEY = "gsk-browser-check-secret";
 const PORT = 8799;
 const SITE = `http://localhost:${PORT}`;
 const SAID = "kal milte hain";
@@ -29,13 +27,13 @@ const PIECES = [
   edges: [{ from: "1", to: "2", label: "" }, { from: "2", to: "3", label: "yes" },
     { from: "2", to: "4", label: "no" }, { from: "4", to: "2", label: "" }] },
 ];
-const groq = createServer(async (request, response) => {
-  const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
-  const body = Buffer.concat(chunks);
-  assert.equal(request.headers.authorization, `Bearer ${KEY}`);
+async function groq(request) {
+  const url = new URL(request.url).pathname;
+  if (url === "/models") return groqModels(request);
+  const body = Buffer.from(await request.arrayBuffer());
+  assert.equal(request.headers.get("Authorization"), `Bearer ${KEY}`);
   let reply;
-  if (request.url.endsWith("/transcriptions")) {
+  if (url.endsWith("/transcriptions")) {
     const start = body.indexOf("RIFF");
     const size = body.readUInt32LE(start + 40) + 44;
     heard.push(Buffer.from(body.subarray(start, start + size)));
@@ -50,21 +48,12 @@ const groq = createServer(async (request, response) => {
     written++;
     reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ pieces: PIECES }) } }] };
   }
-  response.setHeader("Content-Type", "application/json");
-  response.end(JSON.stringify(reply));
-});
+  return Response.json(reply);
+}
 
 async function check() {
-  await new Promise((resolve) => groq.listen(0, "127.0.0.1", resolve));
-  const server = await startServer(PORT, ["--var", "DEVICE_LIMIT:10"],
-    { GROQ_API_KEY: KEY, GROQ_URL: `http://127.0.0.1:${groq.address().port}` });
-
-  // The pretend microphone plays the Mac's built-in voice, over and over.
-  execFileSync("say", ["-o", join(folder, "mic.wav"), "--file-format=WAVE", "--data-format=LEI16@16000",
-    "one two three four five six seven eight nine ten eleven twelve"]);
-  const MIC = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-    `--use-file-for-fake-audio-capture=${join(folder, "mic.wav")}`,
-    "--disable-features=AudioServiceSandbox"]; // otherwise Chrome can't read that file
+  const { server, world } = await startWithAccounts(PORT, groq, ["--var", "DAILY_LIMIT:10"]);
+  const MIC = pretendMicrophone();
   let chrome = openChrome("chrome", MIC);
   let page = await openPage(chrome);
   const picture = async (name) => {
@@ -99,6 +88,7 @@ async function check() {
   const typeKeys = async (text) => { for (const each of text) await press(each); };
   const ready = () => until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
 
+  const account = await signInQuietly(page, SITE, addUser(world, "asha@example.com"), KEY);
   await page.send("Page.navigate", { url: SITE });
   await until("the welcome", () => page.read("!document.getElementById('welcome')?.hidden && document.readyState === 'complete'"));
   await wait(200);
@@ -249,7 +239,7 @@ async function check() {
   assert.ok(blocksNow === 4 && blocksBefore > 4, `${blocksBefore} blocks, then ${blocksNow}`);
   step("talking on the list of letters starts a new page");
   await holdKey();
-  await until("the limit message", async () => (await status()).startsWith("You've used today's recordings"));
+  await until("the limit message", async () => (await status()).startsWith("That's the most recordings"));
   assert.equal(heard.length, 10);
   step("the daily limit is counted by the real storage and explained");
 
@@ -351,12 +341,12 @@ async function check() {
     const words = said.map(([text, level, pauseBefore = "none"]) => ({ text, level, pauseBefore, struck: [] }));
     const letter = { schemaVersion: 1, id: "voice", createdAt: 1, updatedAt: 1, deletedAt: null, stamp: null,
       style: { paper: "cream", ink: "black", voiceInkOn: true }, blocks: [{ id: "b", type: "text", words }] };
-    const open = indexedDB.open("syahi");
+    const open = indexedDB.open("syahi-${account}");
     await new Promise((done) => { open.onsuccess = done; });
     const saving = open.result.transaction("letters", "readwrite");
     saving.objectStore("letters").put({ id: "voice", letter, version: 0, unsent: true });
     await new Promise((done) => { saving.oncomplete = done; });
-    localStorage.setItem("syahi.lastOpen", "voice");
+    localStorage.setItem("syahi.lastOpen.${account}", "voice");
   })()`);
   await page.send("Page.reload");
   await wait(300);
@@ -400,7 +390,7 @@ async function check() {
   step("fits a phone, and stays still when the system asks for less motion");
 
   const files = ["", "js/app.js", "js/server.js", "js/session.js", "js/recorder.js", "js/page.js"];
-  for (const file of files) assert.ok(!(await (await fetch(`${SITE}/${file}`)).text()).includes("gsk"));
+  for (const file of files) assert.ok(!(await (await fetch(`${SITE}/${file}`)).text()).includes(KEY));
   assert.ok(!server.output.includes(KEY), "the key is in the server's output");
   assert.ok(!server.output.toLowerCase().includes(SAID), "dictated text is in the server's output");
   step("the key and the dictated text are not in the page or the server's output");
@@ -409,4 +399,4 @@ async function check() {
   page.close();
 }
 
-await finish(check, "Everything works in Chrome.", () => groq.close());
+await finish(check, "Everything works in Chrome.");

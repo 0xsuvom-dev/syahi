@@ -7,7 +7,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as L from "../../web/js/core/letter.js";
-import { finish, folder, openChrome, openPage, presser, startServer, step, until, wait, whenStuck } from "./chrome.js";
+import { addUser, groqModels } from "./pretend.js";
+import { finish, folder, openChrome, openPage, presser, signInQuietly, startWithAccounts, step, until, wait, whenStuck } from "./chrome.js";
 
 const PORT = 8798;
 const SITE = `http://localhost:${PORT}`;
@@ -32,15 +33,15 @@ const binned = make([spoken("Phenk diya")], { deletedAt: Date.now() - 86_400_000
 const expired = make([spoken("Bahut purana kachra")], { deletedAt: Date.now() - 31 * 86_400_000 });
 
 async function check() {
-  await startServer(PORT, [], { GROQ_API_KEY: "unused" });
+  const { world } = await startWithAccounts(PORT, groqModels);
+  const user = addUser(world, "asha@example.com");
 
   async function open(profile, seed) {
     const chrome = openChrome(profile);
     const page = await openPage(chrome);
     await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     await page.send("Browser.grantPermissions", { origin: SITE, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    await page.send("Page.navigate", { url: `${SITE}/icon.svg` });
-    await until("the site", () => page.read("location.pathname === '/icon.svg'"));
+    await signInQuietly(page, SITE, user);
     // Letters as milestone 3 stored them, so this also checks that old ones are carried over.
     await page.read(`(async () => {
       const open = indexedDB.open("syahi", 1);
@@ -84,7 +85,7 @@ async function check() {
   const { page } = one;
   whenStuck(async () => `Pages: "${await one.status()}" "${await two.status()}"\nProblems: ${JSON.stringify([page.problems, two.page.problems])}\nDownloads: ${readdirSync(downloads)}`);
   const words = () => page.read("[...document.querySelectorAll('#letter .ink')].map((n) => n.textContent).join(' ')");
-  const store = (at) => at.page.read(`(async () => { const open = indexedDB.open("syahi"); await new Promise((done) => { open.onsuccess = done; });
+  const store = (at) => at.page.read(`(async () => { const open = indexedDB.open("syahi-${user.id}"); await new Promise((done) => { open.onsuccess = done; });
     const all = open.result.transaction("letters").objectStore("letters").getAll(); await new Promise((done) => { all.onsuccess = done; });
     open.result.close(); return all.result; })()`);
 
