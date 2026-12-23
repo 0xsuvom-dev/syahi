@@ -57,6 +57,7 @@ npm test                 # the rules, accounts, keys, limits and failures
 npm run check:browser    # recording and typing in Chrome, with a pretend microphone, Groq and Supabase (Mac only)
 npm run check:letters    # letters, stamps, saving and backups in Chrome
 npm run check:sync       # two browsers signed in to one account
+npm run check:front      # the front page: scrolling both ways, phone and laptop, reduced motion, no JavaScript, speed
 npm run check:accounts   # a first visit from sign-up to typed words, two accounts, and a search for leaked keys
 ```
 
@@ -65,6 +66,7 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | File | Purpose |
 |---|---|
 | `src/api.js` | Every address the page can ask for, and the three AI jobs: `transcribe`, `write` and `edit` |
+| `src/front.js` | Decides what `/` shows: letters for people who are signed in, the front page for everyone else |
 | `src/accounts.js` | Signing up, in and out, new passwords, connecting a key, deleting an account |
 | `src/session.js` | The sign-in cookies, and who is asking |
 | `src/keys.js` | Saves each user's Groq key, encrypted |
@@ -76,6 +78,9 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | `src/usage.js` | Counts today's recordings. Set the limit in `wrangler.jsonc` |
 | `supabase/setup.sql` | The tables of encrypted keys and letters, which only the server can read |
 | `test/pretend.js` | A pretend Supabase and Groq for the checks |
+| `../web/index.html`, `../web/front.css`, `../web/js/front.js` | The front page: its words, its look, and its scenes |
+| `../web/js/scroll.js` | Turns scrolling into typing |
+| `../web/write.html`, `../web/js/app.js` | The writing page |
 | `../web/js/signin.js`, `../web/js/key.js` | The sign-in page and the key guide |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
 | `../web/js/recorder.js` | The microphone |

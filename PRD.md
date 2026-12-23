@@ -298,7 +298,7 @@ They save time and writing requests. They do not allow more recordings in a day,
 | Usage counts | One SQLite-backed Durable Object | Exact daily counts and attempt limits |
 | Server secrets | Cloudflare Worker secrets: the encryption keys, one for Groq keys and one for letters, and Supabase's secret key | Never in the page, in Git or in a file. For local work they are kept in the Mac's Keychain |
 | Letters | Encrypted in Supabase's Postgres database, with a copy in IndexedDB in the user's browser | Follow the user to any device, and still open at once |
-| Front page motion | CSS scroll-driven animations, with a small script where a browser lacks them; canvas and SVG | No animation library |
+| Front page motion | One small script that follows the scroll position, with the browser's own animations; canvas and SVG | No animation library. Same in every browser, and letters can be typed exactly where they pass the rod |
 | Benchmarks | Python 3.11+, `requests` | Separate from the site |
 | Tests | Node's built-in test runner; Chrome for a full check | No test framework needed |
 | Fonts | Special Elite (Apache 2.0) for typed text, Courier Prime (OFL) for interface | Bundle both licence files |
@@ -341,6 +341,7 @@ A small Cloudflare Worker serves the site and sits between the page and Groq. It
 
 | Endpoint | Page sends | Server returns |
 |---|---|---|
+| `GET /` | nothing | the writing page if there is a session, the front page if not |
 | `POST /api/transcribe` | the WAV | transcript and word times |
 | `POST /api/write` | transcript | checked pieces, or the raw transcript if writing failed |
 | `POST /api/edit` | chart, transcript, and any previous command and question | operations or a question |
@@ -660,6 +661,7 @@ The page visitors see before signing in. It must feel like the product, not a te
 | 7. Yours | Three plain lines on the free Groq key, privacy and letters that follow you to any device, then "Start writing" |
 
 - Draft headline: "Bol do. Syahi likh degi." with "Say it messy. Get it clean." below it. Sentence case, short lines, English and Hinglish as people really text. No forced slang or walls of emoji.
+- The rod, capsule and "Start writing" stay in place while the page scrolls normally. Each line is typed as it passes the rod, as in the product.
 - The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never autoplay sound.
 - Reuse the real paper, capsule, voice ink and flowchart drawing code, so the page shows the real product. No invented reviews, user counts or logos.
 - Every scene works on a 360-pixel-wide phone. Move only transforms and opacity, and pause whatever is off screen. The headline appears within 2.5 s on a normal 4G phone.

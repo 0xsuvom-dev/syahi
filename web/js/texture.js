@@ -111,6 +111,16 @@ export function paintPaper(canvas, paper) {
   canvas.style.height = `${canvas.height / scale}px`;
 }
 
+/** Paper for a page that scrolls by itself: several copies, each PAPER_REPEAT tall, that join up. */
+export function paintTiles(canvases, paper) {
+  const strip = paperStrip(paper, document.documentElement.clientWidth, sharpness());
+  for (const canvas of canvases) {
+    canvas.width = strip.width;
+    canvas.height = strip.height;
+    canvas.getContext("2d").drawImage(strip, 0, 0);
+  }
+}
+
 /** The dark machine, ending at the top edge of the paper with its two curled corners. */
 export function paintMachine(canvas, paper) {
   const scale = sharpness();

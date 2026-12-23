@@ -12,6 +12,7 @@ const GAP = 60_000; // Supabase sends one person at most one email a minute
 const link = new URLSearchParams(location.hash.slice(1));
 const linkFor = new URLSearchParams(location.search).get("link");
 const justDeleted = new URLSearchParams(location.search).has("deleted");
+const isNew = new URLSearchParams(location.search).has("new"); // from "Start writing" on the front page
 let token = link.get("access_token");
 if (link.has("access_token") || link.has("error_code") || link.has("error") || location.search) {
   history.replaceState(null, "", location.pathname);
@@ -172,7 +173,7 @@ if (token && (link.get("type") === "recovery" || linkFor === "reset")) {
   show(linkFor === "reset" ? "forgot" : "again");
   say(problem({ code: "link-expired" }));
 } else {
-  show("in");
+  show(isNew ? "new" : "in");
   if (justDeleted) say("Your account is deleted.", true);
   else server.me().then(() => location.replace("/"), () => {}); // already signed in
   email.focus();

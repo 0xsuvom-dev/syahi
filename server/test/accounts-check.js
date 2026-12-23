@@ -73,9 +73,9 @@ async function check() {
 
   // A new user's first visit, following only what the site says
   await go("/");
+  await at("/");
+  await clickText("Start writing");
   await at("/signin");
-  await picture("signin");
-  await clickText("Make an account");
   assert.equal(await text("title"), "Make an account");
   await picture("signup");
   await type("email", ASHA);
@@ -170,8 +170,10 @@ async function check() {
   await click("sign-out");
   await at("/signin");
   assert.deepEqual([world.sessions.size, (await page.send("Network.getCookies")).cookies.length], [0, 0]);
-  await go("/");
+  await go("/write");
   await at("/signin");
+  await go("/");
+  await until("the front page", () => page.read("Boolean(document.getElementById('opening'))"));
   step("Settings shows the account and the key's last 4; signing out ends the session");
 
   // A second account in the same browser
@@ -179,6 +181,8 @@ async function check() {
   await page.read(`(async () => { await fetch("/auth/signup", { method: "POST", body: JSON.stringify({ email: "${RAVI}", password: "${PASSWORD}" }) }); })()`);
   world.follow(world.emails.at(-1));
   other.id = world.users.get(RAVI).id;
+  await clickText("Sign in");
+  await at("/signin");
   await type("email", RAVI);
   await type("password", PASSWORD);
   await click("go");

@@ -1,0 +1,112 @@
+/* The front page: one long sheet that scrolls past a rod that stays where it is. */
+
+:root {
+  --rod: min(73svh, 100svh - 150px);
+  --size: clamp(1.125rem, 1rem + .6vw, 1.5rem);
+  --column: min(44rem, 100vw - 4.75rem);
+}
+body { overflow: hidden auto; }
+main { position: relative; inset: auto; overflow-x: clip; }
+#tiles { position: absolute; inset: 0 0 auto; opacity: 0; transition: opacity .5s; }
+#tiles.dry { opacity: 1; }
+#tiles canvas { position: absolute; top: 0; left: 0; width: 100%; height: 900px; }
+
+header { justify-content: space-between; padding-left: 1.25rem; z-index: 6; }
+header a { pointer-events: auto; padding: .625rem .25rem; color: inherit; }
+.wordmark { margin: 0; font: 1.5rem/1.2 "Special Elite", monospace; }
+a { color: var(--accent); }
+
+/* Text */
+
+main > section { width: var(--column); margin-left: var(--column-left); padding: 14svh 0; }
+main > section :is(h1, h2, p) {
+  position: relative; margin: 0; color: var(--ink); font: 400 var(--size)/1.75 "Special Elite", "Courier Prime", Courier, monospace;
+}
+main > section p + p { margin-top: .75em; }
+main > section h1 { font-size: clamp(2.125rem, 1.1rem + 4.6vw, 5rem); line-height: 1.25; }
+main > section h2 { margin-bottom: .75em; font-size: clamp(1.625rem, 1.2rem + 1.9vw, 2.75rem); line-height: 1.4; }
+main > section .lead { font-size: clamp(1.25rem, 1.05rem + 1vw, 2rem); }
+main > section .spoken { font-size: 1rem; }
+.types .ink { display: block; min-height: 0; }
+.said { --ink: var(--accent); }
+main > section .spoken-line { margin: 1.5em 0 2em; font-size: clamp(1.375rem, 1rem + 1.7vw, 2.25rem); line-height: 1.8; }
+.spoken-line s { opacity: .72; text-decoration-color: var(--accent); }
+.spoken-line .ink { white-space: normal; }
+.heard { position: relative; display: inline-block; }
+#messy .heard { margin-right: .12em; }
+.said-word { display: inline-block; }
+.cleaned .filler { display: none; }
+[data-voice="on"] #wave .voiced { -webkit-text-stroke-width: calc(var(--level-outline) * 2); }
+.wave { position: absolute; inset: 0 0 .1em; display: flex; align-items: center; justify-content: space-between; }
+.wave i { width: 3px; border-radius: 2px; background: var(--accent); }
+
+#chart { margin: 1.25rem 0 1rem; }
+#chart svg { max-width: 100%; min-width: 0 !important; }
+.sketching path { animation: sketch .32s ease-in-out backwards; }
+.sketching text { animation: appear .16s linear .2s backwards; }
+
+/* The story picture */
+
+#folding { width: 100vw; margin: 1.5rem 0 2.5rem calc(-1 * var(--column-left)); }
+main > section #folding > p { width: var(--column); margin-left: var(--column-left); }
+.outer { overflow: clip; }
+.inner { padding: 14px 0 22px; }
+.letter-sheet { position: relative; margin: auto; }
+.letter-sheet canvas { display: block; width: 100%; height: 100%; }
+.flap, .middle { position: absolute; top: 0; height: 100%; box-shadow: 0 5px 14px -4px rgb(50 34 12 / .5); }
+.flap.left { right: 100%; transform-origin: right; }
+.flap.right { left: 100%; transform-origin: left; }
+.middle { inset: 0; }
+.shade { position: absolute; inset: 0; background: #4a3a24; opacity: 0; }
+.small { position: absolute; top: 0; left: 0; width: 432px; height: 768px; transform-origin: 0 0; }
+.small .sheet { position: absolute; }
+#folding .sheet :is(p, h2) { font-size: 1em; line-height: 1.75; }
+#folding .sheet h2 { margin: 0; font-size: 1.1em; }
+.phone { position: absolute; inset: -9px; display: flex; gap: 4px; padding: 10px 16px; border: 9px solid #191613; border-radius: 28px; box-shadow: 0 16px 30px -10px rgb(40 28 12 / .6); }
+.phone i { flex: 1; height: 3px; border-radius: 2px; background: rgb(30 28 26 / .28); }
+.phone i:first-child { background: rgb(30 28 26 / .8); }
+
+/* Without scripts, or with reduced motion, the rod and button are simply part of the page. */
+
+#opening { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(var(--rod) - var(--guide)); padding: 5rem 0 0; }
+#rod { position: relative; top: auto; margin-top: var(--guide); }
+#capsule { position: relative; top: -27px; left: 50%; height: 0; }
+#start { margin: 1.75rem 0 0; text-align: center; }
+#start .main-button, #start-again .main-button { min-width: 13rem; justify-content: center; }
+#hint { display: none; }
+#dark { display: none; }
+main > footer { position: static; display: block; padding: 2rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); text-align: center; font-size: .9375rem; pointer-events: auto; }
+main > footer p { margin: 0 0 1.25rem; }
+html:not(.live) main > section:not(#opening) { padding: 3rem 0; }
+
+/* Typed by scrolling */
+
+.live body::before { /* older lines fade away at the top */
+  content: ""; position: fixed; z-index: 2; inset: 0 0 auto; height: 6.5rem; pointer-events: none;
+  background: linear-gradient(var(--paper) 45%, transparent);
+}
+.live header { position: fixed; }
+.live main > section { padding: 13svh 0; }
+.live main > #opening { padding: 0; height: calc(var(--rod) - var(--guide)); }
+.live #rod { position: fixed; z-index: 3; top: var(--rod); margin: 0; }
+.live #dark { display: block; position: fixed; z-index: 4; height: 100lvh; visibility: hidden; transition: none; will-change: transform, opacity; }
+.live #capsule { position: fixed; z-index: 5; left: 0; top: calc(var(--rod) - 14px); height: 41px; transition-duration: .12s; }
+.live #start { position: fixed; z-index: 6; top: calc(var(--rod) + 2.75rem); left: 0; right: 0; margin: 0; pointer-events: none; }
+.live #start .main-button { pointer-events: auto; }
+.live #hint { display: block; margin-top: .375rem; font-size: .9375rem; transition: opacity .3s; }
+.live #hint.gone { opacity: 0; }
+.live main > footer { display: flex; flex-direction: column; justify-content: flex-end; height: calc(100lvh - var(--rod) + var(--guide)); padding-bottom: .75rem; }
+.live #start-again { display: none; }
+.live main > footer p { margin: 0; }
+.live main > #yours-scene { padding-bottom: 0; }
+[data-lamp-on] header { color: #efe6d2; }
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* Nothing flashes up before it is typed. If the script never arrives, the text shows itself. */
+  html:not(.ready) main > section { visibility: hidden; animation: give-up 0s 4s forwards; }
+  @keyframes give-up { to { visibility: visible; } }
+}
+@media (max-width: 40rem) {
+  :root { --column: calc(100vw - 3.75rem); --column-left: 2.25rem; }
+  header { padding-left: 2.25rem; }
+}

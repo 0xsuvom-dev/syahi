@@ -3,186 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Syahi</title>
-  <meta name="description" content="Hold a key, talk, let go. Your words become clean text, tables and flowcharts.">
+  <title>Syahi, a voice typewriter</title>
+  <meta name="description" content="Hold a button, talk, let go. Syahi types your words as clean text, tables and flowcharts, in English or Hinglish.">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/SpecialElite-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/js/app.js"></script>
+  <link rel="stylesheet" href="/front.css">
+  <script type="module" src="/js/front.js"></script>
+  <link rel="modulepreload" href="/js/scroll.js">
+  <link rel="modulepreload" href="/js/blocks.js">
+  <link rel="modulepreload" href="/js/chart.js">
+  <link rel="modulepreload" href="/js/dom.js">
+  <link rel="modulepreload" href="/js/texture.js">
+  <link rel="modulepreload" href="/js/core/letter.js">
+  <link rel="modulepreload" href="/js/core/random.js">
+  <link rel="modulepreload" href="/js/core/pencil.js">
+  <link rel="modulepreload" href="/js/core/chart-layout.js">
+  <link rel="modulepreload" href="/js/core/chart-edit.js">
+  <link rel="modulepreload" href="/js/core/voice-ink.js">
+  <link rel="modulepreload" href="/js/core/align.js">
 </head>
-<body>
-  <canvas id="texture" aria-hidden="true"></canvas>
+<body data-voice="on">
+  <div id="tiles" aria-hidden="true"></div>
+  <header>
+    <p class="wordmark">syahi</p>
+    <a href="/signin">Sign in</a>
+  </header>
 
-  <main id="welcome" hidden>
-    <h1 data-app-name>Syahi</h1>
-    <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
-    <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
-      into text. <span data-app-name>Syahi</span> does not store them.</p>
-    <p>The letters you write are saved to your account. <a href="/privacy">More on privacy</a></p>
-    <button id="allow" class="main-button" type="button">Allow the microphone</button>
-    <button id="only-type" class="main-button quiet" type="button">Just type for now</button>
-    <p id="welcome-status" role="alert"></p>
-  </main>
-
-  <main id="closed" class="notice" hidden>
-    <h1 data-app-name>Syahi</h1>
-    <p id="closed-why" role="alert"></p>
-    <a class="main-button" href="/">Try again</a>
-  </main>
-
-  <main id="desk" hidden>
+  <!-- Everything here is finished and readable without a script. front.js takes it apart and types it.
+       In a spoken line, <s> marks a filler that falls off and <b> a word that was said loudly. -->
+  <main>
     <div id="margin" aria-hidden="true"></div>
-    <div id="roll"><div id="stamp"></div><article id="letter" aria-label="Letter"></article></div>
 
-    <section id="home" aria-labelledby="home-title" hidden>
-      <div id="shelf">
-        <h1 id="home-title"><span id="wordmark">syahi</span> <span id="home-part">Your letters</span></h1>
-        <input id="search" type="search" placeholder="Search your letters" aria-label="Search your letters" autocomplete="off">
-        <div id="letters"></div>
-        <p id="kept"><span id="kept-words" role="status"></span><br><button id="move-letters" class="small-button" type="button" hidden></button></p>
-      </div>
+    <section id="opening">
+      <h1 class="types">Bol do. <br>Syahi likh degi.</h1>
+      <p class="types lead">Say it messy. Get it clean.</p>
     </section>
-    <canvas id="machine" aria-hidden="true"></canvas>
-
     <div id="rod" aria-hidden="true"></div>
-    <canvas id="dark" aria-hidden="true"></canvas>
     <div id="capsule" aria-hidden="true">
       <div id="guide"></div>
       <div id="shell"><i id="light"></i><span id="capsule-label">syahi</span><i id="meter"><i id="needle"></i></i></div>
     </div>
+    <p id="start"><a class="main-button" href="/signin?new">Start writing</a> <span id="hint">Scroll. It types itself.</span></p>
 
-    <textarea id="keys" aria-label="Type at the end of the letter" autocapitalize="sentences"
-      autocomplete="off" spellcheck="false"></textarea>
-    <button id="remove" type="button" hidden>Delete</button>
+    <section id="talk-scene">
+      <h2 class="types">Hold. Talk. Let go.</h2>
+      <p id="messy" class="spoken-line"><s>Umm</s> Kal <s>matlab</s> 5 baje tak assignment submit karna hai. <s>Aur haan uhh</s> Riya ko slides bhi bhejni hain. <s>Basically.</s></p>
+      <p class="types">The umms and the matlabs fall off. What you meant stays.</p>
+    </section>
 
-    <header>
-      <button id="undo" type="button" aria-label="Undo" title="Undo" disabled>
-        <svg viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5 5 0 0 1 0 10h-3"/></svg></button>
-      <button id="redo" type="button" aria-label="Redo" title="Redo" disabled>
-        <svg viewBox="0 0 24 24"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5 5 0 0 0 0 10h3"/></svg></button>
-      <p id="count"></p>
-      <button id="keep" type="button" aria-label="Save or copy" title="Save or copy">
-        <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
-    </header>
+    <section id="ink-scene">
+      <h2 class="types">Loud words land dark.</h2>
+      <p id="wave" class="spoken-line">Submission kal nahi, <b>AAJ</b> hai.</p>
+      <p class="types">Say it softly and it prints light. Pause and it leaves a gap.</p>
+    </section>
+
+    <section id="chart-scene">
+      <h2 class="types">Bolo, and it draws.</h2>
+      <p class="types said">“Order aaya, payment check karo, paid hai toh pack karo.”</p>
+      <div id="chart"><p>Order aaya → Paid? → haan: Pack karo. Paid? → nahi: Reminder bhejo.</p></div>
+      <p class="types said" id="change">“Paid nahi hai toh reminder bhejo.”</p>
+      <p class="types">Plan changed? Just say it, and the chart changes.</p>
+    </section>
+
+    <section id="lamp-scene">
+      <h2 class="types">2 am thoughts? Lamp on.</h2>
+      <p class="types">Dear future me,</p>
+      <p class="types">Aaj sab thoda heavy lag raha tha. Kisi ko call karne ka mann nahi tha.</p>
+      <p class="types">Toh bas bol diya. Ab likha hua hai, aur dimaag halka hai.</p>
+      <p class="types">Good night.</p>
+    </section>
+
+    <section id="save-scene">
+      <h2 class="types">Fold it into a story.</h2>
+      <div id="folding"><p>A letter with a title, a loud word and a small table, saved as a phone-sized picture.</p></div>
+      <p class="types">Or save it as a PDF or plain text. Or hide every button and take a screenshot.</p>
+    </section>
+
+    <section id="yours-scene">
+      <h2 class="types">Your key. Your words.</h2>
+      <p class="types">Connect your own free Groq key. A guide shows you each step.</p>
+      <p class="types">Syahi never keeps your recordings. No ads, no tracking.</p>
+      <p class="types">Your letters are encrypted, and they open on any device you sign in on.</p>
+      <p class="types lead">Chalo, bolo.</p>
+    </section>
 
     <footer>
-      <p id="status" role="status"></p>
-      <p id="announce" class="spoken" role="status"></p>
-      <div id="actions">
-        <button id="talk" class="main-button" type="button" aria-describedby="status">Hold to talk</button>
-        <button id="retry" class="main-button" type="button" hidden>Retry</button>
-        <a id="help" class="main-button quiet" target="_blank" rel="noopener" hidden></a>
-        <button id="discard" class="main-button quiet" type="button" hidden>Discard</button>
-      </div>
-      <div id="toolbar" role="toolbar" aria-label="Page tools">
-        <button id="new" type="button" aria-label="New page" title="New page">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button id="open-home" type="button" aria-label="Your letters" title="Your letters">
-          <svg viewBox="0 0 24 24"><path d="M3.5 6h17v12h-17ZM4 6.5l8 6.5 8-6.5"/></svg></button>
-        <button id="stamp-it" type="button" title="Change stamp">
-          <svg viewBox="0 0 24 24"><path d="M9.5 13.5c.8-2.5-.9-3.6-.9-6a3.4 3.4 0 0 1 6.8 0c0 2.4-1.7 3.5-.9 6M5.5 13.5h13V17h-13ZM5.5 20h13"/></svg></button>
-        <button id="paper" type="button" title="Change paper">
-          <svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L18 7v13.5H6ZM14.5 3.5V7H18M9 11h6M9 14.5h6"/></svg></button>
-        <button id="ink" type="button" title="Change ink">
-          <svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.8 5.6 7.6 5.6 10.8a5.6 5.6 0 0 1-11.2 0C6.4 11.1 8.4 8.3 12 3.5Z"/><path class="filled" d="M7.2 14.5h9.6a4.8 4.8 0 0 1-9.6 0Z"/></svg></button>
-        <span class="divider" aria-hidden="true"></span>
-        <button id="voice" type="button" aria-label="Voice ink" title="Voice ink: louder words are darker">
-          <svg viewBox="0 0 24 24"><path d="M4 10.5v3M8 8v8M12 4.5v15M16 8v8M20 10.5v3"/></svg></button>
-        <button id="lamp" type="button" aria-label="Lamp" title="Lamp" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><path d="M8.5 4h7l3 8.5h-13ZM12 12.5V19M8 19.5h8"/></svg></button>
-        <button id="settings" type="button" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.3"/><circle cx="8.8" cy="16.5" r="2.3"/></svg></button>
-      </div>
-      <div id="home-tools" role="toolbar" aria-label="Letter tools" hidden>
-        <button id="home-new" type="button">New page</button>
-        <button id="bin" type="button" aria-pressed="false">Bin</button>
-        <button id="backup" type="button" title="Download a backup of every letter">Back up</button>
-        <button id="restore" type="button" title="Bring letters back from a backup file">Restore</button>
-        <input id="backup-file" type="file" accept=".json,application/json" hidden>
-      </div>
+      <p id="start-again"><a class="main-button" href="/signin?new">Start writing</a></p>
+      <p>You must be 18 or over, because Groq requires it. <a href="/privacy">Privacy</a></p>
     </footer>
-
-    <dialog id="options" aria-labelledby="options-title">
-      <form method="dialog">
-        <h2 id="options-title">Settings</h2>
-        <label><input id="set-sounds" type="checkbox"> Typewriter sounds</label>
-        <label><input id="set-strike" type="checkbox"> Backspace strikes the letter through, instead of erasing it</label>
-        <label><input id="set-quick" type="checkbox"> Handle simple English and commands like "undo that" at once, without the writing AI</label>
-        <section id="account" aria-labelledby="account-title">
-          <h3 id="account-title">Your account</h3>
-          <p id="account-email"></p>
-          <p><span id="account-key"></span><br><span id="account-today"></span></p>
-          <div class="choices">
-            <a id="replace-key" class="small-button" href="/key"></a>
-            <button id="remove-key" class="small-button" type="button">Remove key</button>
-          </div>
-          <div class="choices">
-            <button id="sign-out" class="small-button" type="button">Sign out</button>
-            <button id="sign-out-everywhere" class="small-button" type="button">Sign out everywhere</button>
-          </div>
-          <div class="choices">
-            <a class="small-button" href="/privacy" target="_blank" rel="noopener">Privacy</a>
-            <button id="delete-account" class="small-button" type="button">Delete my account</button>
-          </div>
-          <p id="account-problem" role="alert"></p>
-        </section>
-        <button class="main-button">Done</button>
-      </form>
-    </dialog>
-
-    <dialog id="moving" aria-labelledby="moving-title">
-      <form method="dialog">
-        <h2 id="moving-title">Save your letters to your account?</h2>
-        <p>You have <span id="moving-count"></span> only in this browser. In your account, they are encrypted and open on any device where you sign in.</p>
-        <div class="choices">
-          <button class="main-button" value="yes">Save them</button>
-          <button class="main-button quiet" value="">Not now</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="unsent" aria-labelledby="unsent-count">
-      <h2 id="unsent-count"></h2>
-      <p>Signing out removes your letters from this browser, and these would be lost. Check your internet and try again, or download a backup first.</p>
-      <button id="unsent-backup" class="small-button" type="button">Download a backup</button>
-      <p id="unsent-problem" role="alert"></p>
-      <div class="choices">
-        <button id="unsent-stay" class="main-button" type="button">Stay signed in</button>
-        <button id="unsent-anyway" class="main-button danger" type="button">Sign out anyway</button>
-      </div>
-    </dialog>
-
-    <dialog id="leaving" aria-labelledby="leaving-title">
-      <form id="leaving-form">
-        <h2 id="leaving-title">Delete your account?</h2>
-        <p>This removes your account, your Groq key and every letter in it, at once and for ever.</p>
-        <button id="leaving-backup" class="small-button" type="button">Download a backup first</button>
-        <label class="field">Your password
-          <input id="leaving-password" type="password" autocomplete="current-password" required></label>
-        <p id="leaving-problem" role="alert"></p>
-        <div class="choices">
-          <button id="leaving-now" class="main-button danger">Delete my account</button>
-          <button id="leaving-cancel" class="main-button quiet" type="button">Keep it</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="keeping" aria-labelledby="keeping-title">
-      <form method="dialog">
-        <h2 id="keeping-title">Save or copy</h2>
-        <button value="copy"><b>Copy as text</b> Ready to paste into Notes or WhatsApp</button>
-        <button value="picture"><b>Picture</b> The full letter, as a PNG</button>
-        <button value="story"><b>Story</b> Phone-sized pictures, 1080 × 1920</button>
-        <button value="pdf"><b>PDF</b> Opens the print window; choose "Save as PDF"</button>
-        <button value="text"><b>Text file</b> A .md file, with tables and flowcharts as text</button>
-        <button value="clean"><b>Clean view</b> Hides every control, for a screenshot</button>
-        <button class="close" value="">Close</button>
-      </form>
-    </dialog>
   </main>
-
-  <div id="copies" aria-hidden="true"></div>
-
-  <noscript>Syahi needs JavaScript to hear you.</noscript>
+  <canvas id="dark" aria-hidden="true"></canvas>
 </body>
 </html>
