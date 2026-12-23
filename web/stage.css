@@ -1,0 +1,44 @@
+/* What every page of scenes shares: the stage, brass and enamel, and the dripping name.
+   Things are measured in cqw, hundredths of the thing's own width, so every scene fits every screen. */
+
+:root { --brass: linear-gradient(100deg, #5f4517, #c9a24e 18%, #fbeab4 34%, #c39a45 52%, #8a6526 78%, #5f4517); --night: #1c2642; }
+.act { height: 165svh; }
+.stage {
+  position: sticky; top: 0; height: 100svh; overflow: clip;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: 1rem 1.25rem 1.5rem; text-align: center;
+}
+.stage.warming { position: fixed; left: 0; opacity: .01; pointer-events: none; }
+.thing { position: relative; container-type: inline-size; width: min(88%, 54svh, 34rem); aspect-ratio: 1; margin-bottom: 1.5rem; }
+.thing i, .thing b, .thing div { position: absolute; }
+.act h2, #last-line h2 {
+  position: relative; margin: 0; max-width: 13em; font: 400 clamp(1.875rem, 1.1rem + 3.2vw, 3.75rem)/1.15 "Special Elite", monospace; text-wrap: balance;
+}
+.act h2 span { display: inline-block; }
+.act p { position: relative; margin: .5rem 0 0; max-width: 30rem; font-size: 1.0625rem; }
+
+#last-line { min-height: 60svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 2rem 1.25rem; text-align: center; }
+
+/* A brass stamp with a wooden handle */
+.stamper { z-index: 6; left: 35cqw; top: 20cqw; width: 30cqw; height: 52cqw; transform: translateY(-120cqw); }
+.knob { left: 6cqw; top: 0; width: 18cqw; height: 24cqw; border-radius: 9cqw 9cqw 6cqw 6cqw; background: radial-gradient(ellipse at 34% 22%, rgb(255 240 220 / .7), transparent 32%), linear-gradient(90deg, #3a1d0c, #8a4b22 34%, #6b3515 60%, #2a1306); }
+.stem { left: 10cqw; top: 23cqw; width: 10cqw; height: 18cqw; background: var(--brass); }
+.foot { left: 2cqw; bottom: 0; width: 26cqw; height: 12cqw; border-radius: 2cqw 2cqw 5cqw 5cqw; background: linear-gradient(rgb(255 255 255 / .3), transparent 40%, rgb(0 0 0 / .4)), var(--brass); box-shadow: 0 2cqw 3cqw rgb(30 16 2 / .6); }
+
+/* An enamel key that goes down when pressed */
+.enamel, .selling #go, #back-to-form {
+  border: 0; background: linear-gradient(rgb(255 255 255 / .42), transparent 42%) 50% 3px / 94% 55% no-repeat, linear-gradient(#3d62ae, #24407a 45%, #142650);
+  box-shadow: 0 0 0 1.5px #b8923f, 0 0 0 2.5px #5a4214, 0 6px 0 2px #0b1532, 0 14px 16px -2px rgb(40 28 12 / .5); text-shadow: 0 1px 1px rgb(5 12 34 / .7);
+  transition: transform .09s, box-shadow .09s;
+}
+.enamel:active, .selling #go:active, #back-to-form:active { transform: translateY(5px); box-shadow: 0 0 0 1.5px #b8923f, 0 0 0 2.5px #5a4214, 0 1px 0 2px #0b1532, 0 4px 6px -2px rgb(40 28 12 / .5); }
+
+/* The name, and the ink that drips from it. drip.js makes the drops. */
+
+.drips { position: relative; width: max-content; }
+.ink-drop, .ink-splash { position: absolute; pointer-events: none; }
+.ink-drop { width: .2em; height: .27em; margin-left: -.1em; border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%; transform-origin: 50% 0;
+  background: radial-gradient(circle at 36% 66%, #6d86c9 8%, transparent 22%), linear-gradient(#1c2642, #24407a); }
+.ink-splash { width: .5em; height: .16em; margin-left: -.25em; border-radius: 50%; background: #1c2642;
+  box-shadow: -.42em -.06em 0 -.055em #1c2642, .38em .03em 0 -.06em #1c2642, .2em -.17em 0 -.066em #1c2642; }
+
+@media (prefers-reduced-motion: reduce) { .act { height: auto; } .stage { position: relative; height: auto; padding: 3rem 1.25rem; } }

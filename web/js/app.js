@@ -1,6 +1,8 @@
 import { APP_NAME } from "./app-info.js";
 import { applyOperations, InvalidEdit } from "./core/chart-edit.js";
 import { understand } from "./core/common-sense.js";
+import { createDesk } from "./desk.js";
+import { dripFrom } from "./drip.js";
 import { createExample } from "./core/example.js";
 import { createHistory } from "./core/history.js";
 import { fileName, letterText } from "./core/letter-text.js";
@@ -69,7 +71,7 @@ const page = createPage({
   strike: (count) => { if (count % 3 === 0) quietly("key", 0.5); },
   feed: () => quietly("feed", 0.6),
 });
-const saver = createSaver(() => say("This browser isn't saving your letter. Leave private browsing, or free some space."));
+const saver = createSaver(() => say("This browser isn't saving your note. Leave private browsing, or free some space."));
 let history = null;
 let saved = null; // the letter as last handed to the saver
 let writtenAt = 0;
@@ -129,7 +131,7 @@ function refresh() {
 
 function nameTab() {
   const { current } = history;
-  document.title = view === "home" ? `Your letters - ${APP_NAME}`
+  document.title = view === "home" ? `Your notes - ${APP_NAME}`
     : L.isBlank(current) ? APP_NAME : `${L.letterName(current)} - ${APP_NAME}`;
 }
 
@@ -192,7 +194,8 @@ function forgetQuestion() {
 // What is on the screen: "letter", "home" or "clean"
 
 let view = "letter";
-const HOME = "#letters"; // so the browser's Back button works
+const PAGE = "#write"; // the address of a page being written, so the browser's Back button works
+const desk = createDesk();
 
 function setView(next) {
   if (next === view) return;
@@ -202,15 +205,20 @@ function setView(next) {
   document.body.dataset.view = view;
   const atHome = view === "home";
   if (atHome && document.body.dataset.lamp === "on") toggleLamp();
-  find("home").hidden = find("home-tools").hidden = !atHome;
-  if ((location.hash === HOME) !== atHome) location.hash = atHome ? HOME : "";
+  if (atHome) showAccount();
+  find("home").hidden = !atHome;
+  if ((location.hash === PAGE) === atHome) location.hash = atHome ? "" : PAGE;
   nameTab();
   note("");
-  if (atHome) home.open();
-  else if (!touch) find("keys").focus({ preventScroll: true });
+  if (atHome) {
+    desk.open();
+    home.open();
+  } else desk.close();
+  if (atHome) return;
+  if (!touch) find("keys").focus({ preventScroll: true });
 }
 addEventListener("hashchange", () => {
-  if ((location.hash === HOME) !== (view === "home")) setView(location.hash === HOME ? "home" : "letter");
+  if ((location.hash === PAGE) === (view === "home")) setView(location.hash === PAGE ? "letter" : "home");
 });
 
 /** Put another letter in the machine. Undo stays within one letter. */
@@ -241,16 +249,19 @@ const home = createHome({
   backup: find("backup"),
   restore: find("restore"),
   file: find("backup-file"),
-  hold: touch ? "Hold the button and say something." : "Hold the button and say something, or start a new page.",
+  hold: touch ? "Hold the button and say something." : "Hold the button and say something, or start a new note.",
 }, {
   say: note,
   flush: () => saver.flush(),
   current: () => history.current,
   async onOpen(id) {
-    if (id !== history.current.id) {
+    if (id === example?.id && !showsExample()) {
+      if (recordingInTheWay()) return;
+      insertLetter(example);
+    } else if (id !== history.current.id) {
       if (recordingInTheWay()) return;
       const letter = await openLetter(id);
-      if (letter === "elsewhere") return note("That letter is open in another tab.");
+      if (letter === "elsewhere") return note("That note is open in another tab.");
       if (letter === "missing") return home.open();
       insertLetter(letter);
       rememberOpen(id);
@@ -260,6 +271,8 @@ const home = createHome({
   /** The open letter was changed here, by binning it or restoring a backup. */
   onReplaced: (letter) => insertLetter(letter ?? L.createLetter(history.current.style)),
   busy: recordingInTheWay,
+  onListed: () => desk.listed(),
+  example: () => example,
 });
 
 const findBlock = (id) => history.current.blocks.find((block) => block.id === id);
@@ -365,7 +378,7 @@ const sync = createSync({
       const quiet = session.state === "idle" && saver.idle && Date.now() - writtenAt > STILL && !document.querySelector("dialog[open]");
       if (!quiet || (before && JSON.stringify(before) !== JSON.stringify(current))) return false;
       insertLetter(letter && !letter.deletedAt ? letter : L.createLetter(current.style));
-      if (view !== "home") note(letter && !letter.deletedAt ? "Updated from another device." : "This letter was deleted on another device.");
+      if (view !== "home") note(letter && !letter.deletedAt ? "Updated from another device." : "This note was deleted on another device.");
       return true;
     },
     fork(marked) {
@@ -374,8 +387,8 @@ const sync = createSync({
       saver.forget(id);
       history = createHistory(letter); // the page looks the same, so nothing is drawn again
       refresh();
-      note(marked ? "This letter also changed on another device. You're writing in a copy; both are in Your letters."
-        : "This letter was deleted on another device. Yours is kept as a new one.");
+      note(marked ? "This note also changed on another device. You're writing in a copy; both are in Your notes."
+        : "This note was deleted on another device. Yours is kept as a new one.");
       return letter;
     },
   },
@@ -391,17 +404,17 @@ const sync = createSync({
 let homeTimer = 0;
 whenChanged(sync.changed);
 
-const letterCount = (count) => (count === 1 ? "1 letter" : `${count} letters`);
+const letterCount = (count) => (count === 1 ? "1 note" : `${count} notes`);
 const SYNC = {
   saved: () => "Saved to your account.",
-  asking: () => "Some letters are only in this browser.",
+  asking: () => "Some notes are only in this browser.",
   waiting: ({ waiting }) => `${letterCount(waiting)} on this device, waiting to be saved to your account.`,
   offline: () => "Saved on this device, waiting for internet.",
   "signed-out": () => "Saved on this device. Reload this page and sign in to save to your account.",
-  "too-large": () => "One letter is too big for your account, so it is on this device only. Split it in two.",
-  "too-many": () => "Your account is full at 500 letters. New ones are on this device only. Delete some for ever to make room.",
-  unreadable: () => "One letter in your account couldn't be opened. The rest are fine.",
-  "bad-request": () => "Your account couldn't take one letter, so it is on this device only. Download a backup.",
+  "too-large": () => "One note is too big for your account, so it is on this device only. Split it in two.",
+  "too-many": () => "Your account is full at 500 notes. New ones are on this device only. Delete some for ever to make room.",
+  unreadable: () => "One note in your account couldn't be opened. The rest are fine.",
+  "bad-request": () => "Your account couldn't take one note, so it is on this device only. Download a backup.",
   "other-account": () => "Someone else signed in to Syahi in this browser. Reload this page.",
 };
 function showSync({ code, waiting, asking }) {
@@ -417,7 +430,7 @@ const ASKED = () => `syahi.askedSync.${me.id}`;
 async function askToMove() {
   const { asking } = await forSync.count();
   if (!asking || localStorage.getItem(ASKED())) return;
-  find("moving-count").textContent = asking === 1 ? "1 letter that is" : `${asking} letters that are`;
+  find("moving-count").textContent = asking === 1 ? "1 note that is" : `${asking} notes that are`;
   find("moving").returnValue = "";
   find("moving").showModal();
 }
@@ -551,10 +564,11 @@ function newPage() {
     insertLetter(L.createLetter(history.current.style));
   }
   setView("letter");
-  note(blank || sample ? "" : "New page. Your last letter is in Your letters.");
+  note(blank || sample ? "" : "New note. Your last one is in Your notes.");
 }
 on("new", newPage);
 on("home-new", newPage);
+on("end-new", newPage);
 on("open-home", () => setView("home"));
 on("stamp-it", () => {
   const kinds = [null, ...L.STAMPS];
@@ -600,6 +614,9 @@ function showAccount() {
     : `${me.today} ${me.today === 1 ? "recording" : "recordings"} today. Groq's free plan allows about 100 a day.`;
   find("replace-key").textContent = me.key ? "Replace key" : "Connect a key";
   find("remove-key").hidden = !me.key;
+  for (const part of ["email", "key", "today"]) find(`menu-${part}`).textContent = find(`account-${part}`).textContent;
+  find("menu-guide").textContent = find("replace-key").textContent;
+  find("initial").textContent = [...(me.email ?? "") || "?"][0];
 }
 async function refreshAccount() {
   me = { ...me, ...await server.me() };
@@ -607,11 +624,24 @@ async function refreshAccount() {
 }
 const tell = (id, text) => { find(id).textContent = text; };
 
-on("settings", () => {
+const openSettings = () => {
   tell("account-problem", "");
   showAccount();
   find("options").showModal();
   refreshAccount().catch((error) => tell("account-problem", problem(error)));
+};
+on("settings", openSettings);
+on("menu-settings", () => {
+  find("profile-menu").hidePopover();
+  openSettings();
+});
+on("menu-out", () => { // Settings shows how it goes
+  find("profile-menu").hidePopover();
+  openSettings();
+  leave(false);
+});
+find("profile-menu").addEventListener("toggle", ({ newState }) => {
+  if (newState === "open") refreshAccount().catch(() => {});
 });
 on("remove-key", async () => {
   try {
@@ -657,7 +687,7 @@ on("unsent-backup", async () => {
   try {
     tell("unsent-problem", await home.backUp());
   } catch {
-    tell("unsent-problem", "This browser couldn't read your letters.");
+    tell("unsent-problem", "This browser couldn't read your notes.");
   }
 });
 on("sign-out", () => leave(false));
@@ -674,7 +704,7 @@ on("leaving-backup", async () => {
   try {
     tell("leaving-problem", await home.backUp());
   } catch {
-    tell("leaving-problem", "This browser couldn't read your letters. Close this window and try Back up in Your letters.");
+    tell("leaving-problem", "This browser couldn't read your notes. Close this window and try Back up in Your notes.");
   }
 });
 find("leaving-form").addEventListener("submit", async (event) => {
@@ -782,7 +812,7 @@ let lampTimer = 0;
 const capsule = find("capsule");
 capsule.addEventListener("pointerdown", (event) => {
   event.preventDefault();
-  lampTimer = setTimeout(toggleLamp, LAMP_HOLD);
+  if (view === "letter") lampTimer = setTimeout(toggleLamp, LAMP_HOLD);
 });
 for (const kind of ["pointerup", "pointerleave", "pointercancel"]) {
   capsule.addEventListener(kind, () => clearTimeout(lampTimer));
@@ -812,7 +842,7 @@ async function openDesk() {
       } else if (!newest) example = createExample();
     }
   } catch {
-    say("This browser isn't saving letters. Leave private browsing to keep them.");
+    say("This browser isn't saving notes. Leave private browsing to keep them.");
   }
   history = createHistory(letter ?? example ?? L.createLetter());
   saved = letter; // opening a letter is not a change
@@ -845,8 +875,9 @@ async function openDesk() {
     hasSelection: () => Boolean(page.selected),
   });
   if (!touch) find("keys").focus({ preventScroll: true });
-  if (location.hash === HOME) setView("home");
+  if (location.hash !== PAGE) setView("home");
   document.body.dataset.ready = "yes";
+  dripFrom(find("wordmark"), matchMedia("(max-width: 40rem)").matches ? find("search") : find("rod"));
   sync.now();
   askToMove().catch(() => {});
 }

@@ -8,6 +8,8 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/SpecialElite-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/stage.css">
+  <link rel="stylesheet" href="/home.css">
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -18,7 +20,7 @@
     <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
     <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
       into text. <span data-app-name>Syahi</span> does not store them.</p>
-    <p>The letters you write are saved to your account. <a href="/privacy">More on privacy</a></p>
+    <p>The notes you write are saved to your account. <a href="/privacy">More on privacy</a></p>
     <button id="allow" class="main-button" type="button">Allow the microphone</button>
     <button id="only-type" class="main-button quiet" type="button">Just type for now</button>
     <p id="welcome-status" role="alert"></p>
@@ -32,16 +34,69 @@
 
   <main id="desk" hidden>
     <div id="margin" aria-hidden="true"></div>
-    <div id="roll"><div id="stamp"></div><article id="letter" aria-label="Letter"></article></div>
+    <div id="roll"><div id="stamp"></div><article id="letter" aria-label="Note"></article></div>
 
     <section id="home" aria-labelledby="home-title" hidden>
+      <div id="bar">
+        <p id="wordmark">syahi</p>
+        <input id="search" type="search" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off">
+        <button id="profile" type="button" popovertarget="profile-menu" aria-label="Your account" title="Your account"><span id="initial"></span></button>
+      </div>
+
+      <div id="hero">
+        <div id="feed"><div id="blank">
+          <h1 id="home-title">Aaj kya likhna hai?</h1>
+          <button id="home-new" class="main-button enamel" type="button">New note</button>
+        </div></div>
+        <div id="platen" aria-hidden="true"><i class="ribs"></i></div>
+      </div>
+
       <div id="shelf">
-        <h1 id="home-title"><span id="wordmark">syahi</span> <span id="home-part">Your letters</span></h1>
-        <input id="search" type="search" placeholder="Search your letters" aria-label="Search your letters" autocomplete="off">
+        <div id="shelf-head">
+          <h2 id="home-part">Your notes</h2>
+          <div id="home-tools" role="toolbar" aria-label="Note tools">
+            <button id="bin" type="button" aria-pressed="false">Bin</button>
+            <button id="backup" type="button" title="Download a backup of every note">Back up</button>
+            <button id="restore" type="button" title="Bring notes back from a backup file">Restore</button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
         <div id="letters"></div>
         <p id="kept"><span id="kept-words" role="status"></span><br><button id="move-letters" class="small-button" type="button" hidden></button></p>
       </div>
+
+      <!-- desk.js moves these with the scroll. Without that, they are finished. -->
+      <div id="after">
+        <section class="act" id="act-lamp"><div class="stage">
+          <div class="dusk"></div>
+          <div class="thing" aria-hidden="true">
+            <div class="beam"></div>
+            <div class="night-page">2:07 am<br>neend nahi aa rahi,<br>par idea aa gaya.</div>
+            <div class="lamp"><i class="cord"></i><i class="shade"></i><i class="glass-bulb"></i><i class="chain"></i></div>
+          </div>
+          <h2>Raat ke 2 baje? Lamp on.</h2>
+          <p>While you write, hold the little blue capsule and the room goes dark.</p>
+        </div></section>
+        <section class="act" id="act-plane"><div class="stage">
+          <div class="thing" aria-hidden="true">
+            <div class="flat"><i class="half left"></i><i class="half right"></i></div>
+            <svg class="trail" viewBox="0 0 100 100"><path d="M8 88C30 92 34 58 52 58S66 84 50 78 58 34 92 14"/></svg>
+            <svg class="plane" viewBox="0 0 100 60"><path class="far" d="M98 4 34 34 44 56Z"/><path class="near" d="M98 4 2 26 34 34Z"/><path class="fold" d="M98 4 34 34 38 48Z"/></svg>
+          </div>
+          <h2>Likh liya? Uda do.</h2>
+          <p>Save a note as a picture, a story or a PDF, and send it to anyone.</p>
+        </div></section>
+        <div id="last-line"><h2>Bas. Ab naya wala.</h2><button id="end-new" class="main-button enamel" type="button">New note</button></div>
+      </div>
     </section>
+    <div id="profile-menu" popover>
+      <p id="menu-email"></p>
+      <p id="menu-key"></p>
+      <p id="menu-today"></p>
+      <button id="menu-settings" class="small-button" type="button">Settings</button>
+      <a id="menu-guide" class="small-button" href="/key"></a>
+      <button id="menu-out" class="small-button" type="button">Sign out</button>
+    </div>
     <canvas id="machine" aria-hidden="true"></canvas>
 
     <div id="rod" aria-hidden="true"></div>
@@ -51,7 +106,7 @@
       <div id="shell"><i id="light"></i><span id="capsule-label">syahi</span><i id="meter"><i id="needle"></i></i></div>
     </div>
 
-    <textarea id="keys" aria-label="Type at the end of the letter" autocapitalize="sentences"
+    <textarea id="keys" aria-label="Type at the end of the note" autocapitalize="sentences"
       autocomplete="off" spellcheck="false"></textarea>
     <button id="remove" type="button" hidden>Delete</button>
 
@@ -75,9 +130,9 @@
         <button id="discard" class="main-button quiet" type="button" hidden>Discard</button>
       </div>
       <div id="toolbar" role="toolbar" aria-label="Page tools">
-        <button id="new" type="button" aria-label="New page" title="New page">
+        <button id="new" type="button" aria-label="New note" title="New note">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button id="open-home" type="button" aria-label="Your letters" title="Your letters">
+        <button id="open-home" type="button" aria-label="Your notes" title="Your notes">
           <svg viewBox="0 0 24 24"><path d="M3.5 6h17v12h-17ZM4 6.5l8 6.5 8-6.5"/></svg></button>
         <button id="stamp-it" type="button" title="Change stamp">
           <svg viewBox="0 0 24 24"><path d="M9.5 13.5c.8-2.5-.9-3.6-.9-6a3.4 3.4 0 0 1 6.8 0c0 2.4-1.7 3.5-.9 6M5.5 13.5h13V17h-13ZM5.5 20h13"/></svg></button>
@@ -92,13 +147,6 @@
           <svg viewBox="0 0 24 24"><path d="M8.5 4h7l3 8.5h-13ZM12 12.5V19M8 19.5h8"/></svg></button>
         <button id="settings" type="button" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 24 24"><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.3"/><circle cx="8.8" cy="16.5" r="2.3"/></svg></button>
-      </div>
-      <div id="home-tools" role="toolbar" aria-label="Letter tools" hidden>
-        <button id="home-new" type="button">New page</button>
-        <button id="bin" type="button" aria-pressed="false">Bin</button>
-        <button id="backup" type="button" title="Download a backup of every letter">Back up</button>
-        <button id="restore" type="button" title="Bring letters back from a backup file">Restore</button>
-        <input id="backup-file" type="file" accept=".json,application/json" hidden>
       </div>
     </footer>
 
@@ -132,7 +180,7 @@
 
     <dialog id="moving" aria-labelledby="moving-title">
       <form method="dialog">
-        <h2 id="moving-title">Save your letters to your account?</h2>
+        <h2 id="moving-title">Save your notes to your account?</h2>
         <p>You have <span id="moving-count"></span> only in this browser. In your account, they are encrypted and open on any device where you sign in.</p>
         <div class="choices">
           <button class="main-button" value="yes">Save them</button>
@@ -143,7 +191,7 @@
 
     <dialog id="unsent" aria-labelledby="unsent-count">
       <h2 id="unsent-count"></h2>
-      <p>Signing out removes your letters from this browser, and these would be lost. Check your internet and try again, or download a backup first.</p>
+      <p>Signing out removes your notes from this browser, and these would be lost. Check your internet and try again, or download a backup first.</p>
       <button id="unsent-backup" class="small-button" type="button">Download a backup</button>
       <p id="unsent-problem" role="alert"></p>
       <div class="choices">
@@ -155,7 +203,7 @@
     <dialog id="leaving" aria-labelledby="leaving-title">
       <form id="leaving-form">
         <h2 id="leaving-title">Delete your account?</h2>
-        <p>This removes your account, your Groq key and every letter in it, at once and for ever.</p>
+        <p>This removes your account, your Groq key and every note in it, at once and for ever.</p>
         <button id="leaving-backup" class="small-button" type="button">Download a backup first</button>
         <label class="field">Your password
           <input id="leaving-password" type="password" autocomplete="current-password" required></label>
@@ -171,7 +219,7 @@
       <form method="dialog">
         <h2 id="keeping-title">Save or copy</h2>
         <button value="copy"><b>Copy as text</b> Ready to paste into Notes or WhatsApp</button>
-        <button value="picture"><b>Picture</b> The full letter, as a PNG</button>
+        <button value="picture"><b>Picture</b> The full note, as a PNG</button>
         <button value="story"><b>Story</b> Phone-sized pictures, 1080 × 1920</button>
         <button value="pdf"><b>PDF</b> Opens the print window; choose "Save as PDF"</button>
         <button value="text"><b>Text file</b> A .md file, with tables and flowcharts as text</button>

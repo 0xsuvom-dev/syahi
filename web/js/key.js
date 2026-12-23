@@ -1,5 +1,7 @@
 // The guide to connecting a Groq key. The key is in the box until Connect is pressed, and nowhere else.
 
+import { dripFrom } from "./drip.js";
+import { goToStep, tick } from "./guide.js";
 import { problem } from "./messages.js";
 import "./paper.js";
 import * as server from "./server.js";
@@ -12,7 +14,6 @@ function say(text, fine = false) {
   find("problem").textContent = text;
   find("problem").classList.toggle("fine", fine);
 }
-const tick = (...steps) => { for (const step of steps) find(`step-${step}`).classList.add("done"); };
 
 /** Pasting a whole key shows that the steps before it are done. */
 function lookAtBox() {
@@ -22,7 +23,10 @@ function lookAtBox() {
 box.addEventListener("input", lookAtBox);
 
 let away = false;
-find("open-groq").addEventListener("click", () => { away = true; });
+find("open-groq").addEventListener("click", () => {
+  away = true;
+  goToStep(3, false); // what to do there, ready for when they look back
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !away) return;
   away = false;
@@ -45,6 +49,7 @@ function showConnected(last4) {
   document.body.classList.add("connected");
   find("capsule-label").textContent = "Connected";
   find("later").textContent = "Start writing";
+  tick(1, 2, 3, 4, 5);
   find("later").className = "main-button";
   find("connect").className = "main-button quiet";
   find("connect").textContent = "Replace";
@@ -63,9 +68,9 @@ find("form").addEventListener("submit", async (event) => {
   find("connect").disabled = true;
   try {
     const { last4 } = await server.connectKey(key);
-    tick(1, 2, 3, 4, 5);
     showConnected(last4);
-    find("later").focus();
+    goToStep(5); // to see the light come on
+    find("later").focus({ preventScroll: true });
   } catch (error) {
     if (error.code === "signed-out") return location.replace("/signin");
     say(problem(error));
@@ -84,4 +89,5 @@ try {
   if (error.code === "signed-out") location.replace("/signin");
   else say(problem(error));
 }
+dripFrom(document.querySelector(".wordmark"), document.querySelector("h1"));
 document.body.dataset.ready = "yes";

@@ -138,7 +138,7 @@ async function signUp(name, screen) {
   assert.equal(await typed(), 0);
   assert.ok(await page.read("(() => { const b = document.getElementById('email').getBoundingClientRect(); return b.top > 0 && b.bottom < innerHeight; })()"), "the form comes first");
   const end = await furthest();
-  assert.ok(end > screen.height * 12, "six scenes, each with room to play");
+  assert.ok(end > screen.height * 8 && end < screen.height * 11, "six scenes with room to play, but not endless");
   assert.ok(await page.read("(() => { const ids = [...document.querySelectorAll('[id]')].map((n) => n.id); return new Set(ids).size === ids.length; })()"), "no two things share an id");
   const steps = Math.ceil(end / (screen.height * 0.3));
   for (let i = 1; i <= steps; i++) {
@@ -228,7 +228,7 @@ async function frontDoor(world) {
   await page.send("Page.navigate", { url: SITE });
   await until("the writing page", () => page.read("Boolean(document.getElementById('talk'))"));
   assert.equal(await page.read("location.pathname"), "/");
-  step("Start writing leads to sign-up; someone signed in gets their letters at the same address");
+  step("Start writing leads to sign-up; someone signed in gets their notes at the same address");
   return page;
 }
 

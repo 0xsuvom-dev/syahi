@@ -51,10 +51,10 @@ export function tidyEnglish(transcript) {
 const COMMANDS = [
   ["undo", /^(?:undo(?: (?:that|it|this|the last (?:change|one)))?|scratch that|take (?:that|it) back)$/],
   ["redo", /^redo(?: (?:that|it|this))?$/],
-  ["new-page", /^(?:(?:start|open|make|create|give me) )?a? ?new (?:page|letter)$/],
+  ["new-page", /^(?:(?:start|open|make|create|give me) )?a? ?new (?:page|note|letter)$/],
   ["delete-last", /^(?:delete|remove|erase) the last (?:line|paragraph|block|part|table|flow ?chart)$/],
   ["copy", /^copy (?:this|that|it|all|everything|the (?:letter|page|text)|this (?:letter|page))$/],
-  ["letters", /^(?:show|open|go to)(?: me)? (?:my|all my|the) letters$/],
+  ["letters", /^(?:show|open|go to)(?: me)? (?:my|all my|the) (?:letters|notes)$/],
   ["lamp-on", /^(?:turn|switch) on the (?:lamp|light)$|^(?:turn|switch) the (?:lamp|light) on$|^(?:lamp|light) on$/],
   ["lamp-off", /^(?:turn|switch) off the (?:lamp|light)$|^(?:turn|switch) the (?:lamp|light) off$|^(?:lamp|light) off$/],
 ];

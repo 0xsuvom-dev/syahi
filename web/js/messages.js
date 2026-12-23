@@ -25,7 +25,7 @@ const MESSAGES = {
   redone: () => "Redone.",
   "nothing-to-undo": () => "Nothing to undo.",
   "nothing-to-redo": () => "Nothing to redo.",
-  "new-page": () => "New page. Your last letter is in Your letters.",
+  "new-page": () => "New note. Your last one is in Your notes.",
   "already-new": () => "This page is already new.",
   removed: () => "Removed. Undo brings it back.",
   "nothing-to-remove": () => "There's nothing to remove.",
@@ -34,7 +34,7 @@ const MESSAGES = {
   letters: () => "",
   "lamp-on": () => "Lamp on.",
   "lamp-off": () => "Lamp off.",
-  "open-first": () => "Open a letter first.",
+  "open-first": () => "Open a note first.",
   "chart-gone": () => "That flowchart is no longer on the page.",
 
   "mic-blocked": () => "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",

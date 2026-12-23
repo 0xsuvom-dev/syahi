@@ -1,6 +1,8 @@
 // Signing in and up, forgotten passwords, and the links in our emails, all on one sheet.
 
 import { problem } from "./messages.js";
+import { dripFrom } from "./drip.js";
+import { createMusic } from "./music.js";
 import "./paper.js";
 import * as server from "./server.js";
 
@@ -188,4 +190,6 @@ if (token && (link.get("type") === "recovery" || linkFor === "reset")) {
   else server.me().then(() => location.replace("/"), () => {}); // already signed in
   email.focus();
 }
+createMusic(find("music"));
+dripFrom(document.querySelector(".wordmark"), document.querySelector("h1"));
 document.body.dataset.ready = "yes";

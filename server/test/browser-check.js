@@ -89,7 +89,7 @@ async function check() {
   const ready = () => until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
 
   const account = await signInQuietly(page, SITE, addUser(world, "asha@example.com"), KEY);
-  await page.send("Page.navigate", { url: SITE });
+  await page.send("Page.navigate", { url: `${SITE}/#write` });
   await until("the welcome", () => page.read("!document.getElementById('welcome')?.hidden && document.readyState === 'complete'"));
   await wait(200);
   await picture("welcome");
@@ -326,7 +326,7 @@ async function check() {
   await until("Chrome to close", () => chrome.exitCode !== null || chrome.signalCode !== null);
   chrome = openChrome("chrome", MIC);
   page = await openPage(chrome);
-  await page.send("Page.navigate", { url: SITE });
+  await page.send("Page.navigate", { url: `${SITE}/#write` });
   await ready();
   assert.deepEqual(await inkText(), before);
   assert.deepEqual(await page.read("[document.documentElement.dataset.paper, document.documentElement.dataset.ink]"), ["ivory", "blue"]);

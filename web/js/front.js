@@ -1,6 +1,7 @@
 // The front page. The rod stays where it is and the page scrolls as usual; whatever passes the rod is
 // typed, spoken or drawn onto the paper, with the same code that draws letters.
 
+import { dripFrom } from "./drip.js";
 import { addWord, createView, updateWords } from "./blocks.js";
 import { changeChart, drawChart } from "./chart.js";
 import { applyOperations } from "./core/chart-edit.js";
@@ -411,4 +412,5 @@ else {
   reduced.addEventListener("change", () => location.reload());
   await (reduced.matches ? showStill() : showLive());
   document.body.dataset.ready = "yes";
+  dripFrom(document.querySelector(".wordmark"), document.querySelector("h1"));
 }

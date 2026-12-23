@@ -54,12 +54,12 @@ async function check() {
       localStorage.setItem("syahi.welcomed", "yes");
       ${seed.length ? `localStorage.setItem("syahi.lastOpen", "${seed[0].id}");` : ""}
     })()`);
-    await page.send("Page.navigate", { url: SITE });
+    await page.send("Page.navigate", { url: `${SITE}/#write` });
     await until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
     const click = (id) => page.read(`document.getElementById("${id}").click()`);
     if (seed.length) { // they were written before syncing, so it asks
       await until("the question", () => page.read("document.getElementById('moving').open"));
-      assert.match(await page.read("document.getElementById('moving-count').textContent"), /^5 letters/);
+      assert.match(await page.read("document.getElementById('moving-count').textContent"), /^5 notes/);
       if (shots) writeFileSync(join(shots, "moving.png"), Buffer.from((await page.send("Page.captureScreenshot")).data, "base64"));
       await page.read("document.querySelector('#moving [value=\"\"]').click()");
     }
@@ -102,8 +102,8 @@ async function check() {
   await until("the list", async () => (await one.rows()).length === 3);
   assert.deepEqual(await one.rows(), ["Exam week", "Long one", "Purani baat hai yaar"]);
   assert.equal(await page.read("document.querySelectorAll('#letters h2').length"), 2);
-  assert.equal(await page.read("document.querySelectorAll('#letters li svg').length"), 1, "an envelope only on the stamped letter");
-  assert.equal(await page.read("document.title"), "Your letters - Syahi");
+  assert.equal(await page.read("document.querySelectorAll('#letters li .stamp').length"), 1, "the stamp shows on the stamped letter only");
+  assert.equal(await page.read("document.title"), "Your notes - Syahi");
   await one.picture("home");
   const records = await store(one);
   assert.equal(records.length, 4, "a letter over 30 days in the bin is erased");
@@ -112,7 +112,7 @@ async function check() {
   await search("PURANI yaar");
   assert.deepEqual(await one.rows(), ["Purani baat hai yaar"]);
   await search("nothing like this");
-  assert.equal(await page.read("document.querySelector('.empty').textContent"), "No letters match.");
+  assert.equal(await page.read("document.querySelector('.empty').textContent"), "No notes match.");
   await search("");
   await page.read("document.getElementById('search').focus()");
   for (const key of "bio") await one.press(key);
@@ -151,7 +151,7 @@ async function check() {
     navigator.locks.request("syahi." + id, () => { done(true); return new Promise((free) => { window.free = free; }); }); })`);
   assert.ok(other);
   await one.clickText("Long one");
-  await until("the message", async () => (await one.status()) === "That letter is open in another tab.");
+  await until("the message", async () => (await one.status()) === "That note is open in another tab.");
   await page.read("window.free()");
 
   // Stamps
@@ -268,7 +268,7 @@ async function check() {
   const name = readdirSync(downloads).find((each) => each.startsWith("syahi-backup-"));
   await file(name);
   await two.click("open-home");
-  await until("the empty list", () => two.page.read("document.querySelector('.empty')?.textContent.startsWith('No letters yet')"));
+  await until("the empty list", () => two.page.read("document.querySelector('.empty')?.textContent.startsWith('No notes yet')"));
   await two.picture("home-empty");
   const restore = async (path) => {
     await two.page.send("Page.setInterceptFileChooserDialog", { enabled: true });
@@ -280,7 +280,7 @@ async function check() {
   await restore(join(folder, "wrong.json"));
   await until("a refusal", async () => (await two.status()) === "That file isn't a Syahi backup.");
   await restore(join(downloads, name));
-  await until("the letters", async () => (await two.status()) === "Restored 3 letters.");
+  await until("the letters", async () => (await two.status()) === "Restored 3 notes.");
   const same = (records) => records.map((record) => record.letter);
   assert.deepEqual(same(await store(two)), same(await store(one)));
   await restore(join(downloads, name));
@@ -317,7 +317,7 @@ async function check() {
     saving.objectStore("letters").put(${JSON.stringify({ id: exam.id, letter: exam, version: 0, unsent: true })});
     await new Promise((done) => { saving.oncomplete = done; }); open.result.close();
     localStorage.setItem("syahi.lastOpen.${early}", "${exam.id}"); })()`);
-  await two.page.send("Page.navigate", { url: SITE });
+  await two.page.send("Page.navigate", { url: `${SITE}/#write` });
   await until("the question", () => two.page.read("Boolean(document.getElementById('moving')?.open)"), 10_000);
   assert.match(await two.page.read("document.getElementById('letter').innerText"), /Kal/);
   assert.equal(world.letters.filter((row) => row.user_id === early).length, 0);
@@ -337,7 +337,7 @@ async function check() {
   const { identifier } = await two.page.send("Page.addScriptToEvaluateOnNewDocument", { source: "IDBFactory.prototype.deleteDatabase = () => ({});" });
   const names = async (email) => {
     const id = await signInQuietly(two.page, SITE, world.users.get(email) ?? addUser(world, email));
-    await two.page.send("Page.navigate", { url: SITE });
+    await two.page.send("Page.navigate", { url: `${SITE}/#write` });
     await until("the page", () => two.page.read("document.body?.dataset.ready === 'yes'"), 10_000);
     return two.page.read(`(async () => { const open = indexedDB.open("syahi-${id}"); await new Promise((done) => { open.onsuccess = done; });
       const all = open.result.transaction("letters").objectStore("letters").getAllKeys(); await new Promise((done) => { all.onsuccess = done; });

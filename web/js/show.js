@@ -3,18 +3,14 @@
 
 import { seeded } from "./core/random.js";
 import { element, svg } from "./dom.js";
-import { createScroll } from "./scroll.js";
+import { at, createStages } from "./stage.js";
 import { drawStamp } from "./stamps.js";
 
 const find = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const LETTERS = 5;
 
-let engine = null;
-let running = [];
-let built = false;
-let warming = 0; // changes when a warm-up has to stop
-let warmed = false;
+let stages = null;
 
 // Things that are easier to make here than in HTML
 
@@ -51,22 +47,10 @@ function blotPath() {
   return `${path}Z`;
 }
 
-function splitWords(heading) {
-  const words = heading.textContent.split(" ");
-  heading.ariaLabel = heading.textContent;
-  heading.replaceChildren(...words.flatMap((word, i) => {
-    const node = element("span", "", word);
-    node.ariaHidden = "true";
-    return i ? [" ", node] : [node];
-  }));
-}
-
 function build() {
-  built = true;
   buildHammers();
   document.querySelector(".blot").append(svg("svg", { viewBox: "0 0 200 200" }, svg("path", { d: blotPath() })));
   document.querySelector(".wax").append(drawStamp({ kind: "seal", date: 0 }));
-  for (const heading of document.querySelectorAll(".act h2")) splitWords(heading);
   for (const id of ["to-form", "back-to-form"]) {
     find(id).addEventListener("click", () => {
       scrollTo({ top: 0, behavior: reduced.matches ? "auto" : "smooth" });
@@ -85,8 +69,6 @@ function build() {
 // What moves. In each act, 0 is when it comes into view and 1 is when it leaves.
 
 function plan(add) {
-  const at = (offset, transform, more) => ({ offset, transform, ...more });
-
   add("#act-talk", (act) => {
     act(".cap", [at(0, "translateY(0) scale(1)"), at(0.36, "translateY(0) scale(1)"), at(0.44, "translateY(4%) scale(.93)"), at(0.86, "translateY(4%) scale(.93)"), at(0.93, "translateY(0) scale(1)"), at(1, "translateY(0) scale(1)")]);
     act(".glow", [{ offset: 0, opacity: 0 }, { offset: 0.4, opacity: 0 }, { offset: 0.46, opacity: 1 }, { offset: 0.86, opacity: 1 }, { offset: 0.92, opacity: 0 }, { offset: 1, opacity: 0 }]);
@@ -146,94 +128,15 @@ function plan(add) {
   });
 }
 
-/** Words are thrown onto the stage one after another. */
-function throwWords(act, start, follow) {
-  const words = [...act.querySelectorAll("h2 span")];
-  const random = seeded(act.id);
-  words.forEach((word, i) => {
-    const from = start + i * 0.022;
-    const away = `translate(${(random() - 0.5) * 7}em, ${1.5 + random() * 2}em) rotate(${(random() - 0.5) * 90}deg) scale(1.9)`;
-    follow(word, [{ offset: 0, opacity: 0, transform: away }, { offset: from, opacity: 0, transform: away, easing: "cubic-bezier(.2,.9,.3,1.25)" }, { offset: from + 0.07, opacity: 1, transform: "none" }, { offset: 1, opacity: 1, transform: "none" }]);
-  });
-  const line = act.querySelector("p");
-  const last = start + words.length * 0.022 + 0.04;
-  follow(line, [{ offset: 0, opacity: 0, transform: "translateY(1em)" }, { offset: last, opacity: 0, transform: "translateY(1em)" }, { offset: last + 0.05, opacity: 1, transform: "none" }, { offset: 1, opacity: 1, transform: "none" }]);
-}
-
-function measure() {
-  warming++;
-  engine.clear();
-  for (const animation of running) animation.cancel();
-  running = [];
-  const moves = [];
-  plan((name, describe, wordsFrom = 0.24) => {
-    const act = document.querySelector(name);
-    const { top, bottom } = act.getBoundingClientRect();
-    const [from, to] = [top + scrollY - innerHeight * 0.5, bottom + scrollY - innerHeight];
-    const own = [];
-    const follow = (node, frames) => {
-      const animation = node.animate(frames, { duration: 1000, fill: "both" });
-      animation.pause();
-      own.push(animation);
-    };
-    describe((what, frames) => {
-      [...act.querySelectorAll(what)].forEach((node, i) => follow(node, typeof frames === "function" ? frames(i) : frames));
-    });
-    throwWords(act, wordsFrom, follow);
-    running.push(...own);
-    moves.push({ act, from, to, set: (done) => { for (const animation of own) animation.currentTime = done * 1000; } });
-  });
-  engine.use([], moves);
-  if (!warmed) warmUp(moves);
-}
-
-const frames = async (count) => { while (count--) await new Promise(requestAnimationFrame); };
-
-/** The first time a browser draws a kind of gradient it stops to prepare for it, up to half a second. So each
-    scene is drawn once, too faint to see, while the reader is still at the form. */
-async function warmUp(moves) {
-  const turn = warming;
-  const start = scrollY;
-  await document.fonts.ready;
-  await new Promise((resolve) => { setTimeout(resolve, 250); });
-  for (const { act, from, set, now } of moves) {
-    if (from - scrollY < innerHeight * 0.5) continue; // about to be seen anyway
-    const stage = act.querySelector(".stage");
-    for (const moment of [0.36, 0.66]) { // between them, everything in the scene is showing
-      if (turn !== warming || Math.abs(scrollY - start) > 4) return;
-      stage.style.width = `${act.offsetWidth}px`;
-      stage.classList.add("warming");
-      set(moment);
-      await frames(3);
-      stage.classList.remove("warming");
-      stage.style.width = "";
-      if (turn === warming) set(now);
-    }
-  }
-  warmed = true;
-  find("pitch").dataset.ready = "yes";
-}
-
-let size = "";
-const resized = () => { // phones also resize when their address bar hides
-  const now = `${document.documentElement.clientWidth} ${find("pitch").offsetHeight}`;
-  if (now !== size && engine) measure();
-  size = now;
-};
-
 export function startShow() {
-  if (!built) build();
-  if (reduced.matches) return;
-  engine ??= createScroll({ onMark() {}, onFrame() {} });
-  document.body.classList.add("moving");
-  size = "";
-  resized();
-  addEventListener("resize", resized);
+  if (!stages) {
+    build();
+    stages = createStages({ root: find("pitch"), plan });
+  }
+  stages.start();
 }
 
 export function stopShow() {
-  warming++;
-  removeEventListener("resize", resized);
-  engine?.clear();
+  stages?.stop();
   find("back-to-form").hidden = true;
 }

@@ -5,7 +5,9 @@
 
 import { countDue, nextCount, progress } from "./core/pace.js";
 
-export function createScroll({ onMark, onFrame }) {
+/** `scroller` is the element that scrolls, if not the page itself. */
+export function createScroll({ onMark, onFrame, scroller = null }) {
+  const position = () => scroller?.scrollTop ?? scrollY;
   let marks = [];
   let moves = [];
   let shown = 0; // may be a fraction while the headline is typed
@@ -32,14 +34,14 @@ export function createScroll({ onMark, onFrame }) {
   }
 
   function step(now) {
-    const scroll = scrollY;
+    const scroll = position();
     const wanted = countDue(marks, scroll);
     if (scroll > 40) opening = false; // the reader doesn't want to wait
     until(nextCount(shown, wanted, Math.max(1, now - before), opening));
     before = now;
     draw(scroll);
     if (shown === wanted) opening = false;
-    frame = shown === wanted && scroll === scrollY ? 0 : requestAnimationFrame(step);
+    frame = shown === wanted && scroll === position() ? 0 : requestAnimationFrame(step);
   }
 
   const wake = () => {
@@ -47,7 +49,7 @@ export function createScroll({ onMark, onFrame }) {
     before = performance.now();
     frame = requestAnimationFrame(step);
   };
-  addEventListener("scroll", wake, { passive: true });
+  (scroller ?? window).addEventListener("scroll", wake, { passive: true });
 
   return {
     /** Start, or start again after the page was laid out anew. Only a visit's first letters are typed at reading speed. */
@@ -55,11 +57,11 @@ export function createScroll({ onMark, onFrame }) {
       marks = nextMarks.toSorted((a, b) => a.at - b.at);
       moves = nextMoves;
       shown = 0;
-      if (!opening || scrollY > 40) {
+      if (!opening || position() > 40) {
         opening = false;
-        until(countDue(marks, scrollY));
+        until(countDue(marks, position()));
       }
-      draw(scrollY);
+      draw(position());
       wake();
     },
     clear() {

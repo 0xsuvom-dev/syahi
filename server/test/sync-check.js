@@ -23,7 +23,7 @@ async function check() {
     const at = {
       page,
       ready: () => until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 12_000),
-      async open() { await page.send("Page.navigate", { url: SITE }); await wait(200); await at.ready(); },
+      async open() { await page.send("Page.navigate", { url: `${SITE}/#write` }); await wait(200); await at.ready(); },
       click: (id) => page.read(`document.getElementById("${id}").click()`),
       text: (id) => page.read(`document.getElementById("${id}").textContent`),
       letter: () => page.read("[...document.querySelectorAll('#letter .ink')].map((n) => n.textContent).join('|')"),
@@ -79,7 +79,7 @@ async function check() {
   await phone.type("!");
   await phone.offline(false);
   await phone.look();
-  await until("the explanation", async () => (await phone.text("status")).startsWith("This letter also changed on another device"));
+  await until("the explanation", async () => (await phone.text("status")).startsWith("This note also changed on another device"));
   assert.equal(await phone.letter(), `${MARK} one phone!`, "the words being written stay in the machine");
   await phone.type("!");
   await phone.saved();
@@ -126,7 +126,7 @@ async function check() {
   await phone.click("settings");
   await phone.click("sign-out");
   await until("the warning", () => phone.page.read("document.getElementById('unsent').open"), 8_000);
-  assert.match(await phone.text("unsent-count"), /^1 letter not in your account yet$/);
+  assert.match(await phone.text("unsent-count"), /^1 note not in your account yet$/);
   await phone.picture("unsent");
   await phone.click("unsent-stay");
   assert.equal(await phone.letter(), "Not sent yet");

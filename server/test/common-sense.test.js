@@ -37,7 +37,7 @@ test("a command counts only when it is the whole recording", () => {
   for (const [said, command] of Object.entries({
     "Undo that.": "undo", "Um, please undo.": "undo", "Scratch that": "undo", "Redo.": "redo", "New page.": "new-page",
     "Okay, start a new page, please.": "new-page", "Delete the last paragraph.": "delete-last", "Copy this.": "copy",
-    "Show me my letters.": "letters", "Turn on the lamp.": "lamp-on", "Turn the light off": "lamp-off",
+    "Show me my letters.": "letters", "Open my notes": "letters", "New note.": "new-page", "Turn on the lamp.": "lamp-on", "Turn the light off": "lamp-off",
   })) assert.deepEqual(understand(said), { command }, said);
   for (const said of ["I had to undo that.", "Undo that and start again with the plan.", "There is a new page in the book.",
     "Delete the last word.", "Copy this and send it to them."]) {

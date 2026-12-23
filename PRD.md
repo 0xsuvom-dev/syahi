@@ -83,7 +83,7 @@ Only a selected flowchart receives edit commands. The app never guesses whether 
 4. Syahi tests the key and says "Connected".
 5. They allow the microphone and try one recording.
 
-A returning user who is signed in and connected goes straight to their last letter.
+A returning user who is signed in lands on Home (9.3), with all their notes.
 
 ### E. Save it
 
@@ -230,7 +230,7 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 - When the user comes back to the tab, move to step 5 and focus the box. Read the clipboard only when they press Paste.
 - Check the shape first (it starts with `gsk_`), then test it on Groq's model list, which uses none of the daily allowance.
 - Every failure says what to do next: not a Groq key, key refused, model not allowed for this key, Groq busy, no internet.
-- "I'll do this later" opens the writing page. Typing, saving and exporting work without a key; Hold to talk leads back to the guide.
+- "I'll do this later" opens Home. Typing, saving and exporting work without a key; Hold to talk leads back to the guide.
 - If Groq refuses a saved key later, keep the recording, explain, and offer the guide. Retry works once a new key is connected.
 - Before building the guide, walk through Groq's real screens and correct these steps. The button names here come from recent guides by other companies, not Groq's own docs. I check them by hand at the end of milestone 8.
 
@@ -644,7 +644,13 @@ Keep the reel's feel: one large sheet of old paper, a metal rod across it, a sma
 
 ### 9.3 Home
 
-Same paper background. Centred lowercase wordmark with "YOUR LETTERS" beneath it, a plain search line, then letters grouped by month. Each row shows the title, length, last edit and a small envelope if stamped. The rod and capsule rest across the page. Empty state: "No letters yet. Hold the button and say something."
+What opens after signing in, laid out like Google Docs. On screen, letters are called notes, here and everywhere else. The writing page is at `/#write`.
+
+- **Bar at the top, always in view:** the "syahi" name, a search box, and a round button with the first letter of the email. It opens a menu with the email, the Groq key's last 4 characters, today's recordings, Settings, the key guide and Sign out. The brass rod lies under the bar, and the capsule slides along it to show how far down the page you are.
+- **New note:** a sheet in a typewriter, headed "Aaj kya likhna hai?", with the button on it. It rolls back into the machine as you scroll.
+- **Your notes:** grouped by month, each a small pinned picture of its real page (paper, ink, table, flowchart, stamp) with its name, length and last edit. Bin, Back up and Restore sit beside the heading. A new account sees an example.
+- **Movement:** the notes in view are dealt onto the page once, when it opens. The others land and get their pin as they come into view. Below them, two scenes follow the scroll: a lamp switches on over a late-night note, and a page folds into a paper plane. Then the page ends with one more "New note".
+- Hold to talk works here too, and starts a new note.
 
 ### 9.4 Front page
 
@@ -662,18 +668,24 @@ The page visitors see before signing in. It must feel like the product, not a te
 
 - Draft headline: "Bol do. Syahi likh degi." with "Say it messy. Get it clean." below it. Sentence case, short lines, English and Hinglish as people really text. No forced slang or walls of emoji.
 - The rod, capsule and "Start writing" stay in place while the page scrolls normally. Each line is typed as it passes the rod, as in the product.
-- The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never autoplay sound.
+- The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never play sound on this page.
 - Reuse the real paper, capsule, voice ink and flowchart drawing code, so the page shows the real product. No invented reviews, user counts or logos.
 - Every scene works on a 360-pixel-wide phone. Move only transforms and opacity, and pause whatever is off screen. The headline appears within 2.5 s on a normal 4G phone.
 - With reduced motion, show the same scenes finished and still. The page must make sense without JavaScript.
 
 ### 9.5 Sign-in and key guide
 
-Same paper, capsule and fonts. Signing in, resetting a password and the key guide are calm: these pages are for getting something done.
+Same paper, capsule and fonts. Signing in and resetting a password are calm: these pages are for getting something done.
 
-"Make an account" also sells the product. Beside the form (below it on a phone), six scenes of real-looking things play as the reader scrolls, each with one short line: an enamel button is held down, typewriter hammers print a word, an ink bottle spills, cards are pinned to a board, a key opens a padlock, and a letter is sealed with wax. The form comes first and a way back to it is always in view. With reduced motion the scenes stand finished and still. Everything is drawn with gradients, with no pictures to download.
+"Make an account" also sells the product. Beside the form (below it on a phone), six scenes of real-looking things play as the reader scrolls, about ten screens in all, each with one short line: an enamel button is held down, typewriter hammers print a word, an ink bottle spills, cards are pinned to a board, a key opens a padlock, and a letter is sealed with wax. The form comes first and a way back to it is always in view. With reduced motion the scenes stand finished and still. Everything is drawn with gradients, with no pictures to download.
 
-The key guide shows progress as five steps typed on the sheet; a finished step gets a small ink tick. On success the capsule light turns on and "Connected" is typed.
+The key guide has the same kind of scenes, one for each step: a machine turns a voice into text, a door marked Groq opens, a key is cut, it is stamped "Copied", and a plug goes into a lamp. The paste box stays in view below them, with five numbered keys that jump to a step. A finished step gets an ink tick. The lamp lights only when Groq has accepted the key, as the capsule says "Connected".
+
+**The tune.** A quiet loop of about 25 seconds, written and played by our own code, on the sign-in and sign-up page only. Browsers allow sound only after a click or a key press, so it starts then. The small record player beside the name turns it off, and that is remembered.
+
+**The name.** "syahi" is large on every page. Three drops of ink fall from it when a page opens, one at a time, and one more when the pointer visits. They land above whatever is below, never on words.
+
+Nothing on these pages moves for ever: once the drops have fallen, only scrolling moves anything.
 
 ### 9.6 Small screens
 

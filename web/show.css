@@ -1,21 +1,6 @@
 /* The show beside "Make an account": enamel, brass, steel, glass, paper and wax, drawn with gradients.
    Measured in cqw, hundredths of the thing's own width, so every scene fits every screen. */
 
-#pitch { --brass: linear-gradient(100deg, #5f4517, #c9a24e 18%, #fbeab4 34%, #c39a45 52%, #8a6526 78%, #5f4517); --night: #1c2642; }
-.act { height: 230svh; }
-.stage {
-  position: sticky; top: 0; height: 100svh; overflow: clip;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: 1rem 1.25rem 1.5rem; text-align: center;
-}
-.stage.warming { position: fixed; left: 0; opacity: .01; pointer-events: none; }
-.thing { position: relative; container-type: inline-size; width: min(88%, 54svh, 34rem); aspect-ratio: 1; margin-bottom: 1.5rem; }
-.thing i, .thing b, .thing div { position: absolute; }
-.act h2, #last-line h2 {
-  position: relative; margin: 0; max-width: 13em; font: 400 clamp(1.875rem, 1.1rem + 3.2vw, 3.75rem)/1.15 "Special Elite", monospace; text-wrap: balance;
-}
-.act h2 span { display: inline-block; }
-.act p { position: relative; margin: .5rem 0 0; max-width: 30rem; font-size: 1.0625rem; }
-
 /* 1. Hold the button */
 .dial { left: 25%; top: 0; width: 50%; height: 27cqw; overflow: hidden; border-radius: 25cqw 25cqw 2cqw 2cqw; border: 1.6cqw solid #a77c31;
   background: repeating-conic-gradient(from -60deg at 50% 100%, #1e1c1a 0 .8deg, transparent .8deg 12deg) 50% 100% / 100% 100%, #f6efdc;
@@ -104,22 +89,11 @@
 .lid { z-index: 4; left: 0; right: 0; top: 0; height: 37cqw; transform-origin: 50% 0; clip-path: polygon(0 0, 100% 0, 54% 96%, 50% 100%, 46% 96%); background: linear-gradient(#efe3c3, #d3c193 88%, #b9a470); }
 .wax { z-index: 5; left: 33cqw; top: 22cqw; width: 26cqw; height: 26cqw; }
 .wax svg { width: 100%; height: 100%; }
-.stamper { z-index: 6; left: 35cqw; top: 20cqw; width: 30cqw; height: 52cqw; transform: translateY(-120cqw); }
-.knob { left: 6cqw; top: 0; width: 18cqw; height: 24cqw; border-radius: 9cqw 9cqw 6cqw 6cqw; background: radial-gradient(ellipse at 34% 22%, rgb(255 240 220 / .7), transparent 32%), linear-gradient(90deg, #3a1d0c, #8a4b22 34%, #6b3515 60%, #2a1306); }
-.stem { left: 10cqw; top: 23cqw; width: 10cqw; height: 18cqw; background: var(--brass); }
-.foot { left: 2cqw; bottom: 0; width: 26cqw; height: 12cqw; border-radius: 2cqw 2cqw 5cqw 5cqw; background: linear-gradient(rgb(255 255 255 / .3), transparent 40%, rgb(0 0 0 / .4)), var(--brass); box-shadow: 0 2cqw 3cqw rgb(30 16 2 / .6); }
 
-#last-line { min-height: 70svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 2rem 1.25rem; text-align: center; }
 
 /* The form beside it */
 
 #more { color: rgb(30 28 26 / .8); }
-.selling #go, .selling #to-form, #back-to-form { /* an enamel key that goes down when pressed */
-  border: 0; background: linear-gradient(rgb(255 255 255 / .42), transparent 42%) 50% 3px / 94% 55% no-repeat, linear-gradient(#3d62ae, #24407a 45%, #142650);
-  box-shadow: 0 0 0 1.5px #b8923f, 0 0 0 2.5px #5a4214, 0 6px 0 2px #0b1532, 0 14px 16px -2px rgb(40 28 12 / .5); text-shadow: 0 1px 1px rgb(5 12 34 / .7);
-  transition: transform .09s, box-shadow .09s;
-}
-.selling :is(#go, #to-form):active, #back-to-form:active { transform: translateY(5px); box-shadow: 0 0 0 1.5px #b8923f, 0 0 0 2.5px #5a4214, 0 1px 0 2px #0b1532, 0 4px 6px -2px rgb(40 28 12 / .5); }
 #back-to-form { position: fixed; z-index: 5; bottom: max(1.25rem, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; min-width: 13rem; }
 
 @media (min-width: 60rem) {
@@ -128,6 +102,7 @@
   .selling #panel { grid-area: 1 / 2; position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; overflow: hidden auto;
     background: #f8f4e8; box-shadow: -10px 0 26px -8px rgb(50 34 12 / .45), inset 1px 0 0 #fffdf5; }
   .selling .typed { width: min(23rem, 100% - 3rem); flex: 1; min-height: 0; padding: 1.5rem 0 2.25rem; }
+  .selling #music { top: 1.5rem; }
   .selling .under { padding: 2.5rem 1rem 1rem; }
   .act h2, #last-line h2 { font-size: clamp(2.25rem, 4.1vw, 4rem); }
 }
@@ -135,4 +110,4 @@
   .thing { width: min(80%, 46svh); }
   .stage { padding-bottom: 6rem; }
 }
-@media (prefers-reduced-motion: reduce) { .act { height: auto; } .stage { position: relative; height: auto; padding: 3rem 1.25rem; } .drop { display: none; } }
+@media (prefers-reduced-motion: reduce) { .drop { display: none; } }

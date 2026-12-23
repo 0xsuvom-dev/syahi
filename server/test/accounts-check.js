@@ -148,6 +148,13 @@ async function check() {
   await picture("welcome");
   await click("allow");
   await until("the page", () => page.read("document.body.dataset.ready === 'yes'"), 10_000);
+  assert.equal(await page.read("document.body.dataset.view"), "home", "signing in leads home");
+  assert.equal(await text("initial"), "a");
+  await until("the example", () => shown("letters"));
+  await wait(1200);
+  await picture("home-first");
+  await page.read("document.querySelector('#letters .row').click()");
+  await until("it to open", () => page.read("document.body.dataset.view === 'letter'"));
   assert.match(await letter(), /^Bas bolo\. LOUD words/);
   assert.equal(await text("count"), "0 / 3,000");
   await wait(300);
@@ -189,9 +196,8 @@ async function check() {
   await at("/key");
   await click("later");
   await at("/");
-  assert.match(await letter(), /^Bas bolo/, "Ravi must see the example, not Asha's letter");
-  await click("open-home");
-  await until("an empty list", () => page.read("document.querySelector('.empty')?.textContent.startsWith('No letters yet')"));
+  await until("an empty list", () => page.read("document.querySelector('.empty')?.textContent.startsWith('No notes yet')"));
+  assert.deepEqual(await page.read("[...document.querySelectorAll('#letters .row-name')].map((n) => n.textContent)"), ["An example"], "Ravi must not see Asha's letter");
   await click("home-new");
   await page.send("Page.reload");
   await wait(300);
@@ -207,7 +213,9 @@ async function check() {
   await says("ends in wxyz");
   await click("later");
   await at("/");
-  await until("Ravi's letter", async () => (await letter()) === "Ravi was here");
+  await until("Ravi's letter", async () => (await page.read("document.querySelector('#letters .row-name')?.textContent")) === "Ravi was here");
+  await page.read("document.querySelector('#letters .row').click()");
+  assert.equal(await letter(), "Ravi was here");
   await holdKey();
   await until("text", async () => (await status()).startsWith("Typed in"));
   assert.deepEqual(usedKeys, [GOOD_KEY, RAVI_KEY]);

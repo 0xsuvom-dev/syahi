@@ -11,7 +11,8 @@
     "check:letters": "node test/letters-check.js",
     "check:accounts": "node test/accounts-check.js",
     "check:sync": "node test/sync-check.js",
-    "check:front": "node test/front-check.js"
+    "check:front": "node test/front-check.js",
+    "check:home": "node test/home-check.js"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
