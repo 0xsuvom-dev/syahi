@@ -1,6 +1,6 @@
-# PRD: Syahi, a voice typewriter for Mac
+# PRD: Syahi, a voice typewriter on the web
 
-"Syahi" (ink) is a working name. Keep it in one constant, `AppInfo.name`, so it can change later.
+"Syahi" (ink) is a working name. Keep it in one constant, `APP_NAME` in `web/js/app-info.js`, so it can change later. The page title and server name are the only other places.
 
 ## How to use this document (instructions for Claude Code)
 
@@ -11,18 +11,20 @@
 5. Ask before adding any dependency that is not listed in section 5.
 6. Write all code and assets from scratch. NOTYPE (github.com/nishant-Tiwari24/notype) inspired the look. Do not copy its code, name, logo, sounds or sample letters. Credit it in the README.
 7. Never print, log or commit an API key.
-8. I know basic Python and am new to APIs, Swift and macOS. When you need me to do something, give exact numbered steps.
+8. I know basic Python and am new to APIs, JavaScript and Cloudflare. When you need me to do something, give exact numbered steps.
 
 ## 1. Product
 
-Hold a key, talk, let go. Your words are typed onto a sheet of vintage paper as clean text, a table or a flowchart. If you are in another app, the clean text is pasted there instead.
+Hold a key, talk, let go. Your words are typed onto a sheet of vintage paper as clean text, a table or a flowchart.
+
+Syahi is a website: open the link and start talking. A Mac app that pastes into other apps may come later (section 12).
 
 Two features make it different from other dictation apps:
 
 - **Voice ink:** the page shows how you spoke. Loud words print darker and heavier. Pauses leave gaps.
 - **Talk to the diagram:** click a flowchart, say "Review ke baad testing add karo", and the chart changes.
 
-**Purpose:** a portfolio project and a small MVP that strangers can download and use.
+**Purpose:** a portfolio project and a small MVP that strangers can use by opening a link.
 
 **First users (assumption, correct me if wrong):** students who think out loud in English or Hinglish and want notes and flowcharts without formatting them.
 
@@ -37,7 +39,7 @@ Two features make it different from other dictation apps:
 | Fast | Median 1.5 s or less from key release to first typed letter, for a 10 s recording on home Wi-Fi |
 | Clean Hinglish | Output is always in Latin letters: "kal milte hain", never Devanagari |
 | Diagram edits work | At least 27 of 30 test commands give the intended chart |
-| No setup | A new user never sees an API key, account or sign-up |
+| No setup | A new user never sees an install, API key, account or sign-up |
 | Nothing gets lost | If any AI step fails, the raw transcript still lands on the page |
 | Demo-friendly | Both special features can be shown in a 30 s video |
 
@@ -45,31 +47,29 @@ The numbers are targets to measure, not claims to publish. Publish only measured
 
 ### Not in this version
 
-Accounts, payments, users' own API keys, backup AI providers, scaling past about 20 users, Windows, Linux, iPhone, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter, automatic updates.
+Accounts, payments, users' own API keys, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
 
 ## 3. Main flows
 
 ### A. Talk onto the page
 
-1. The Syahi window is in front with a letter open.
-2. User holds **Right Option**. The capsule light turns amber and the page shows "listening…".
+1. Syahi is open in a browser tab with a letter open.
+2. User holds **Right Option** (Right Alt on Windows), or presses and holds the on-screen button. The capsule light turns amber and the page shows "listening…".
 3. User talks, then releases. The page shows "writing…".
 4. Text types itself with key sounds. Titles, tables and flowcharts draw themselves in.
 5. The letter saves automatically.
 
-### B. Talk into another app
+### B. Take the text somewhere else
 
-1. The cursor is in any text field, such as WhatsApp or Notes.
-2. User holds Right Option, talks and releases. The notch pill shows the state.
-3. Clean plain text is pasted at the cursor. Tables paste as Markdown. Flowcharts paste as lines like `Idea → Draft`.
-4. The previous clipboard content is restored.
+1. User clicks Copy.
+2. Clean plain text goes to the clipboard. Tables copy as Markdown. Flowcharts copy as lines like `Idea → Draft`.
 
 ### C. Change a flowchart by voice
 
 1. User clicks a flowchart. It gets a pencil outline and the capsule label changes to "editing".
-2. User holds Right Option and says the change.
+2. User holds the key or button and says the change.
 3. Only the changed parts animate. The rest stays steady.
-4. `Cmd+Z` undoes the whole spoken command. `Esc` or a click on empty paper ends editing.
+4. `Cmd+Z` (`Ctrl+Z` on Windows) undoes the whole spoken command. `Esc` or a click on empty paper ends editing.
 
 Only a selected flowchart receives edit commands. The app never guesses whether speech is an edit.
 
@@ -77,7 +77,11 @@ Only a selected flowchart receives edit commands. The app never guesses whether 
 
 ### 4.1 Recording
 
-- Hold Right Option to record; release to stop. Offer Fn as an alternative in Settings, with a note that macOS may also use Fn for its own action.
+- Hold Right Option (Right Alt) or the on-screen button to record; release to stop. The button works with a mouse, touch, and Space or Enter when focused.
+- The key works only while the page is in front. If the page loses focus while recording, stop and process what was recorded, because the browser will not report the key being released.
+- Show "listening…" only once sound is really arriving, so the first word is not lost.
+- Turn the browser's automatic gain control off. It evens out loudness and would ruin voice ink.
+- Release the microphone after each recording, so the browser's recording light goes off.
 - If any other key is pressed while Right Option is down, cancel. The user is typing a special character.
 - Ignore holds shorter than 0.3 s.
 - Stop automatically at 5 minutes and process what was recorded.
@@ -103,7 +107,7 @@ On by default, with a toolbar toggle. Switching it off redraws the same letter i
 
 **Step 3: match cleaned words to spoken words.** The cleaned text differs from the transcript, so align the two word lists in order using dynamic programming.
 
-- Normalise first: lowercase, strip punctuation, and convert Devanagari with `applyingTransform(.toLatin)` followed by diacritic removal.
+- Normalise first: lowercase, strip punctuation, and convert any Devanagari with the same function the server uses.
 - Score by edit-distance similarity. Accept a match at 0.6 or higher.
 - An unmatched cleaned word takes the average level of its nearest matched neighbours.
 - If under 40% of the words match, use even ink for the whole piece. Wrong emphasis is worse than none.
@@ -127,7 +131,7 @@ Interpolate between rows. Add a small random variation per letter, seeded by the
 | 0.9 to 1.8 s | 6 spaces |
 | over 1.8 s | new line |
 
-Apply voice ink to paragraphs only. Titles, tables and flowcharts use even ink. Pasted and copied text never contains the extra spaces or line breaks.
+Apply voice ink to paragraphs only. Titles, tables and flowcharts use even ink. Copied text never contains the extra spaces or line breaks.
 
 While recording, a small needle on the capsule follows the microphone level, so users see that loudness matters.
 
@@ -136,7 +140,7 @@ While recording, a small needle on the capsule follows the microphone level, so 
 - Send the current chart (IDs, labels, arrows) and the transcript. Receive a list of operations, not a new chart. This keeps untouched boxes stable.
 - Apply all operations to a copy. Check the copy, then swap it in. If any operation is invalid, change nothing.
 - Valid means: every referenced ID exists, no duplicate arrows, no arrow from a box to itself, 1 to 12 boxes, and no empty labels.
-- The app creates permanent IDs. The model's `new_id` values are temporary and only link operations within one command.
+- The page creates permanent IDs. The model's `new_id` values are temporary and only link operations within one command.
 - If the command is unclear, the model returns no operations and a short question. Show it as a pencil note under the chart. The next recording answers it, so send the previous command and question along with it.
 - Each command is one undo step.
 
@@ -153,6 +157,7 @@ While recording, a small needle on the capsule follows the microphone level, so 
 
 ### 4.5 Letters, stamps and sharing
 
+- Letters are saved in this browser only. Say so on Home, and offer "Download backup" and "Restore backup", because clearing browser data deletes them.
 - Home lists letters grouped by month, with search, create and delete. Deleted letters go to a bin for 30 days.
 - Name a letter from its first title or first few words.
 - Stamps: postmark with the date, received, wax seal, none. Draw them in code.
@@ -162,35 +167,32 @@ While recording, a small needle on the capsule follows the microphone level, so 
 
 1. A one-screen welcome with a self-typing sentence.
 2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them.
-3. Allow the microphone.
-4. Allow Accessibility, explained as "needed to hear your shortcut and paste into other apps". The page must still work without it: provide a record button and a shortcut that works while Syahi is in front.
-5. Try one recording.
+3. A button that asks for the microphone, with help if the browser blocks it.
+4. Try one recording.
 
 ## 5. Technology
 
 | Part | Choice | Reason |
 |---|---|---|
-| App | Swift, SwiftUI, AppKit where needed; macOS 14+ | Global keys, pasting and the notch need native access |
-| Project file | XcodeGen (`project.yml`) | Easy to read and edit as text |
-| Audio | AVAudioEngine, converted to 16 kHz mono 16-bit WAV | Small and matches Whisper's input |
+| Site | Plain HTML, CSS and JavaScript modules; no framework and no build step | Small, and readable for a beginner |
+| Browsers | Current Chrome, Edge, Safari and Firefox | Covers Mac, Windows and phones |
+| Audio | `getUserMedia` and an AudioWorklet, converted in the browser to 16 kHz mono 16-bit WAV | Small and matches Whisper's input |
 | Speech to text | Groq `whisper-large-v3` | Chosen in milestone 1 over `whisper-large-v3-turbo`: fewer Hinglish mistakes that change the meaning, for about 0.2 s more delay |
 | Writing and edits | Groq `openai/gpt-oss-20b`, strict JSON schema, low reasoning effort | Groq lists it as supporting strict output |
-| Network | URLSession | No dependency needed |
-| Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler` | Keeps the Groq key off users' Macs; the free plan is enough for 20 users |
+| Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler`. It also hosts the site | Keeps the Groq key away from users; the free plan is enough for 20 users |
 | Usage counts | One SQLite-backed Durable Object | Exact daily counts; included in the free plan |
-| Key storage | Cloudflare Worker secret | The key is never in the app, in Git or in a file that could be committed |
-| Letters | One JSON file per letter in Application Support | Simple and easy to inspect |
-| Benchmarks | Python 3.11+, `requests` | Separate from the app |
+| Key storage | Cloudflare Worker secret | The key is never in the page, in Git or in a file. For local work it is read from the Terminal window |
+| Letters | IndexedDB in the user's browser | No accounts or database needed |
+| Benchmarks | Python 3.11+, `requests` | Separate from the site |
+| Tests | Node's built-in test runner; Chrome for a full check | No test framework needed |
 | Fonts | Special Elite (Apache 2.0) for typed text, Courier Prime (OFL) for interface | Bundle both licence files |
 
-Third-party Swift packages: none.
-
-App Sandbox must be off, because the app pastes into other apps. So distribute it outside the Mac App Store.
+Third-party code in the page: none. The only npm package is `wrangler`, a development tool.
 
 ## 6. Architecture
 
 ```text
-Right Option ─► Recorder ─► WAV in memory
+Hold to talk ─► Recorder ─► WAV in memory
                               ├─► Loudness (local)
                               └─► Groq Whisper* ─► transcript + word times
                                                         │
@@ -199,12 +201,12 @@ Right Option ─► Recorder ─► WAV in memory
               ▼                                         ▼
        Groq LLM*: operations                   Groq LLM*: pieces
               │                                         │
-       validate + apply                   ┌─────────────┴────────────┐
-              │                     Syahi in front            another app in front
-              ▼                           ▼                          ▼
-       animate changes          align words, add voice ink     plain text, paste
-                                          ▼
-                                    type onto the page
+       validate + apply                        check pieces
+              │                                         │
+              ▼                                         ▼
+       animate changes                  align words, add voice ink
+                                                        ▼
+                                               type onto the page
 
 * through the Syahi server, which adds the Groq key
 ```
@@ -213,74 +215,51 @@ There are two Groq requests per recording: one for speech, one for writing. Do n
 
 ### The server
 
-A small Cloudflare Worker sits between the app and Groq. It holds the key, the prompts, the schemas and the model names, so these can be improved without users updating the app.
+A small Cloudflare Worker serves the site and sits between the page and Groq. It holds the key, the prompts, the schemas and the model names.
 
-| Endpoint | App sends | Server returns |
+| Endpoint | Page sends | Server returns |
 |---|---|---|
-| `POST /transcribe` | the WAV | transcript and word times |
-| `POST /write` | transcript | pieces |
-| `POST /edit` | chart, transcript, and any previous command and question | operations or a question |
+| `POST /api/transcribe` | the WAV | transcript and word times |
+| `POST /api/write` | transcript | checked pieces, or the raw transcript if writing failed |
+| `POST /api/edit` | chart, transcript, and any previous command and question | operations or a question |
 
-- Only these three jobs are possible. The app cannot choose a model or send its own prompt, so the server is no use to anyone wanting a free general chatbot.
-- The app creates a random device ID on first launch and sends it with each request. It contains no personal information.
-- **Limits, stored as settings that can change without an app update:** 20 recordings a day per device, and 95 a day for everyone together. The total stays just under Groq's free limit of 100 requests a day per model. Count a recording at `/transcribe`, and cap `/write` and `/edit` calls at the same totals.
+- Only these three jobs are possible. The page cannot choose a model or send its own prompt, so the server is no use to anyone wanting a free general chatbot.
+- The page creates a random device ID on the first visit and sends it with each request. It contains no personal information.
+- **Limits, stored as server settings:** 20 recordings a day per device, and 95 a day for everyone together. The total stays just under Groq's free limit of 100 requests a day per model. Count a recording at `/api/transcribe`, and cap `/api/write` and `/api/edit` together at the same totals.
 - A device ID can be faked, so the total cap is the real protection.
-- Reject audio over 10 MB, and transcripts or charts far larger than a 5-minute recording could produce.
-- Never log or store audio, transcripts, charts or results. Store only the daily counts.
-- Convert Devanagari to Latin letters before `/write` and `/edit` call Groq, as `bench/wer.py` does. Otherwise the model sometimes copies it.
+- Refuse requests that come from other websites.
+- Reject audio over 10 MB or that is not the expected WAV format, and transcripts or charts far larger than a 5-minute recording could produce.
+- Never log or store audio, transcripts, charts or results. Store only today's counts, and delete older days.
+- Convert any Devanagari in the transcript to Latin letters, as `bench/wer.py` does. Otherwise the writing model sometimes copies it.
 
-Decide the destination (page, flowchart or other app) **when recording starts**, and keep it if the user switches windows. If the target app is no longer in front when text is ready, copy the text and show "Copied, press Cmd+V".
-
-Add a **Raw paste** setting that skips the writing request for other apps. It is faster but not cleaned.
+Decide the destination (page or flowchart) **when recording starts**, and keep it.
 
 ```text
-project.yml
-Sources/
-  App/         AppInfo, app entry, menu bar, settings, first run
-  Capture/     HotkeyMonitor, Recorder, LoudnessMeter
-  Server/      ServerClient, TranscriptionRequest, ComposeRequest, DiagramEditRequest
-  Core/        Letter, WordAligner, VoiceInk, DiagramGraph, DiagramLayout, LetterStore
-  Paper/       PaperView, PaperTexture, Capsule, Typist, BlockViews, Stamps, Sounds, Exporter
-  Output/      Paster, NotchPill
-Tests/         unit tests for Core and for server response decoding
-server/        Cloudflare Worker, prompts, schemas, daily limits, tests
+web/           the site, served as it is
+  js/          app, recorder, WAV, server calls, and later: letters, paper, voice ink, flowcharts
+server/
+  src/         Worker, Groq requests, prompts and schemas, daily limits
+  test/        unit tests, and one full check in Chrome
 bench/         Python scripts, commands.json, results
-Resources/     fonts and licences
 ```
 
-`Core/` must not import SwiftUI or AppKit, so tests stay fast.
+Keep logic that does not touch the page (aligning words, voice ink, flowchart rules, layout) in its own modules, so it can be tested without a browser.
 
 ## 7. Data model
 
-```swift
-struct Letter: Codable, Identifiable {
-    let schemaVersion: Int          // start at 1
-    let id: UUID
-    var createdAt, updatedAt: Date
-    var deletedAt: Date?
-    var style: LetterStyle          // paper, ink, voiceInkOn
-    var stamp: Stamp
-    var blocks: [Block]
-}
-
-enum Block: Codable {               // every case also carries a stable UUID
-    case title(String)
-    case paragraph([InkWord])
-    case table(columns: [String], rows: [[String]])
-    case diagram(Diagram)
-}
-
-struct InkWord: Codable {
-    var text: String
-    var level: Double?              // 0...1; nil = typed by hand or even ink
-    var pauseBefore: Pause          // none, short, long, breath
-    var struck: Bool
-}
-
-struct Diagram: Codable {
-    var title: String
-    var nodes: [Node]               // id, label, shape: box | ellipse | diamond
-    var edges: [Edge]               // from, to, label
+```js
+letter = {
+  schemaVersion: 1, id, createdAt, updatedAt, deletedAt,  // deletedAt: null unless binned
+  style: { paper, ink, voiceInkOn },
+  stamp,
+  blocks: [
+    { id, type: "title", text },
+    { id, type: "text", words: [{ text, level, pauseBefore, struck }] },
+        // level: 0 to 1, or null when typed by hand or in even ink
+        // pauseBefore: "none", "short", "long" or "breath"
+    { id, type: "table", columns, rows },
+    { id, type: "diagram", title, nodes: [{ id, label, shape }], edges: [{ from, to, label }] },
+  ],
 }
 ```
 
@@ -288,7 +267,7 @@ Audio is deleted once the result lands. Only the levels are kept.
 
 ## 8. Groq contracts
 
-The server makes these requests, not the app. The prompts below are the starting versions. The tuned ones are in `bench/contracts.py`; use those.
+The server makes these requests, not the page. The prompts below are the starting versions. The tuned ones are in `bench/contracts.py`; the server uses an exact copy, checked by a test.
 
 ### 8.1 Transcription
 
@@ -407,7 +386,7 @@ Response schema, sent as `response_format.json_schema` with `strict: true`:
 }
 ```
 
-Valid JSON can still be a bad chart. Check table row lengths and all chart rules from 4.4 in the app. If a piece fails, replace the whole result with the raw transcript.
+Valid JSON can still be a bad chart. The server checks table row lengths and all chart rules from 4.4. If a piece fails, replace the whole result with the raw transcript.
 
 ### 8.3 Diagram edits
 
@@ -522,23 +501,24 @@ Keep the reel's feel: one large sheet of old paper, a metal rod across it, a sma
 
 ### 9.3 Home
 
-Same paper background. Centred lowercase wordmark with "YOUR LETTERS" beneath it, a plain search line, then letters grouped by month. Each row shows the title, length, last edit and a small envelope if stamped. The rod and capsule rest across the page. Empty state: "No letters yet. Hold Right Option and say something."
+Same paper background. Centred lowercase wordmark with "YOUR LETTERS" beneath it, a plain search line, then letters grouped by month. Each row shows the title, length, last edit and a small envelope if stamped. The rod and capsule rest across the page. Empty state: "No letters yet. Hold the button and say something."
 
-### 9.4 Notch pill
+### 9.4 Small screens
 
-A small black pill joined to the notch, or at the top centre on screens without one. Listening: live waveform. Writing: three soft dots. Done: disappears. Error: one short line. It must never take keyboard focus.
+On a phone, the hold-to-talk button sits within thumb reach and the toolbar scrolls sideways. Holding the button must not select text or open a menu.
 
 ### 9.5 Accessibility
 
-- With Reduce Motion on, text appears without typing, curl or sketch animations.
-- Provide VoiceOver labels for all controls. Read a flowchart as its list of connections.
+- When the system asks for reduced motion, text appears without typing, curl or sketch animations.
+- Label every control for screen readers and announce state changes. Read a flowchart as its list of connections.
 - The lightest voice ink must keep at least 4.5:1 contrast on every paper and ink pair with the lamp off. The 0.72 minimum passes for all pairs except brown on grey, which needs 0.75. Add a unit test.
 
 ## 10. Errors, privacy and known traps
 
 | Situation | What happens |
 |---|---|
-| No internet, or speech request fails | Keep the audio in memory and offer Retry; delete it on cancel or quit |
+| No internet, or speech request fails | Keep the audio in memory and offer Retry; delete it on cancel or when the tab closes |
+| Microphone blocked or missing | Say which, and how to allow it in the browser |
 | Writing request fails | Use the raw transcript and show "Typed as spoken" |
 | Diagram edit fails | Leave the chart as it was; offer Retry |
 | Groq is briefly busy (HTTP 429) | Read `retry-after` and show the wait time |
@@ -546,19 +526,18 @@ A small black pill joined to the notch, or at the top centre on screens without 
 | Everyone's daily limit reached | "Syahi is resting for today. Try again tomorrow." |
 | Groq rejects the key (HTTP 401) | Show "Syahi is having a problem"; the server logs the error without any user content |
 | Request takes over 20 s | Cancel it and treat it as failed |
-| Password field focused | Do not paste; copy nothing and show "Can't type into password fields" |
-| Paste not possible | Leave the text on the clipboard and say so |
 
-**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only daily counts per random device ID. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the app or on the server.
+**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only daily counts per random device ID. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the page or on the server.
 
 **Known traps:**
 
-1. macOS ties the Accessibility permission to the code signature. Use a stable Apple Development signing identity from the first build, or the permission will break after rebuilds.
-2. Listen for the shortcut both globally and inside the app. Global monitors do not receive events from the app's own windows.
-3. Restore the clipboard only after the target app has had time to paste. Do not restore if something else changed the clipboard in the meantime.
-4. The microphone's format can change when AirPods connect. Rebuild the audio converter when that happens.
+1. Browsers allow the microphone only on `https` or `localhost`.
+2. The first use shows a permission prompt. Ask from a button on the welcome screen, not while the user is holding the key.
+3. A held key or button can miss its release if the page loses focus. Treat losing focus as a release.
+4. The microphone's sample rate differs between devices, and changes with AirPods. Record at its own rate, then convert.
 5. Pre-render the paper texture and cache it. Generating it on each frame will stutter.
-6. A public download without security warnings needs a paid Apple Developer account and notarisation. Do not require this for the MVP.
+6. Safari can delete a site's saved data after about a week without a visit. This is another reason for the backup button.
+7. On Windows, Right Alt can also send Ctrl. Do not treat that as another key being pressed.
 
 ## 11. Milestones
 
@@ -575,19 +554,19 @@ I will record 30 clips: 10 English, 10 Hinglish and 10 asking for tables or flow
 
 ### Milestone 2: record and type
 
-The server with its limits, then the Xcode project, stable signing, first run, recorder, Right Option, both requests through the server, and a plain unstyled window showing the text.
+The server with its limits, then a plain page with the first run, the recorder, hold to talk, both requests through the server, and the text shown without styling. It runs on this Mac only. `/api/edit` waits for milestone 5.
 
 **Done when:**
-- I can hold the key, speak and see clean text, without ever entering an API key.
+- I can hold the key or button, speak and see clean text, without ever entering an API key in the page.
 - Switching off Wi-Fi gives a useful error with a working Retry.
 - Server tests cover both daily limits, oversized input and a Groq failure.
-- The Groq key is not in the app, in Git or in any server log.
+- The Groq key is not in the page, in Git or in any server log.
 
 ### Milestone 3: the paper
 
 Paper texture, rod, capsule, typing animation, sounds, titles, tables, flowcharts, toolbar, lamp, keyboard typing, undo, and saving.
 
-**Done when:** it matches section 9 beside the reel, typing stays smooth on a full 3,000-character letter, and a letter survives quitting and reopening.
+**Done when:** it matches section 9 beside the reel, typing stays smooth on a full 3,000-character letter, and a letter survives closing and reopening the browser.
 
 ### Milestone 4: voice ink
 
@@ -597,21 +576,21 @@ Loudness, alignment, drawing, pauses, level needle and toggle.
 
 ### Milestone 5: talk to the diagram
 
-Selection, edit request, all eight operations, checks, changed-parts animation, questions and undo.
+Selection, `/api/edit`, all eight operations, checks, changed-parts animation, questions and undo.
 
-**Done when:** every operation has unit tests, including invalid ones; the Swift version gives the same charts as `bench/commands.json`; and `Cmd+Z` restores the exact previous chart.
+**Done when:** every operation has unit tests, including invalid ones; the JavaScript version gives the same charts as `bench/commands.json`; and `Cmd+Z` restores the exact previous chart.
 
-### Milestone 6: use it everywhere
+### Milestone 6: letters
 
-Pasting into other apps, clipboard restore, notch pill, Raw paste, Home, stamps and export.
+Home, search, bin, backup and restore, stamps, export and copy.
 
-**Done when:** it works in Notes, Chrome, VS Code and WhatsApp, and the previous clipboard text is back afterwards.
+**Done when:** a backup from one browser restores in another, exports match the page, and copied text pastes correctly into Notes, WhatsApp and Google Docs.
 
-### Milestone 7: portfolio release
+### Milestone 7: put it online
 
-README, demo video script, benchmark results, `.dmg` build script and a one-page static website in the same paper style.
+Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, demo video script and benchmark results.
 
-**Done when:** a friend can install and use the app from the README alone, without creating any account or key.
+**Done when:** a friend can open the link and use it without help, account or key.
 
 **Before inviting the 20 users:** ask Groq whether its terms allow a free public app, since its agreement says its services are "not for consumer use". Then choose the daily limits: the free limit is about 5 recordings each per day for 20 people, so consider the paid tier with a spend limit.
 
@@ -619,4 +598,6 @@ The README must include: a demo GIF at the top, the problem in two sentences, th
 
 ## 12. Later ideas
 
-Growing past 20 users, a backup AI provider, an optional own API key, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
+**A Mac app.** A shortcut that works from any app, pasting straight into WhatsApp or Notes, and a small status pill at the notch. It would use the same server. The earlier plan for it is in this file's Git history.
+
+**Others:** growing past 20 users, a backup AI provider, an optional own API key, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
