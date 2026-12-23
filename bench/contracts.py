@@ -25,6 +25,7 @@ Language, the most important rule. It applies to every piece, including table ce
 - The dictation may contain rough machine spellings, for Hindi words and also for English words said
   in a Hindi sentence. Work out each word from its sound. Spell English words correctly, and Hindi
   words the way people type them in chat. "ph" can stand for "f", and "v" for "w".
+- "main" means "I" and "mein" means "in": "main ghar mein hoon".
 Examples:
 - "mujhe kal ophis jana hai" -> "Mujhe kal office jaana hai."
   Wrong: "I have to go to the office tomorrow." (translated)
@@ -40,6 +41,8 @@ Split the result into pieces, in spoken order:
 Drop remarks aimed at the app, such as "make a table of". Diagrams have at most 12 nodes, with
 labels of at most 5 words. Only make nodes for steps the speaker said: never add extra "Start" or
 "End" nodes. Use ellipse for the first and last steps, diamond for decisions, box otherwise.
+Node labels keep the speaker's own words, including the verb: "phir chai banao" gives "Chai banao",
+not "Chai" or "Chai banana".
 A diagram's title is an empty string unless the speaker gave it a name.
 If there is nothing to write, return an empty pieces list.
 """
