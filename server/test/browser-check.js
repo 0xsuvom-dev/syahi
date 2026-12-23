@@ -14,9 +14,11 @@ const KEY = "gsk-browser-check-secret";
 const PORT = 8799;
 const SITE = `http://localhost:${PORT}`;
 const SAID = "kal milte hain";
+let saying = SAID;
 // Pretend Groq
 const heard = [];
 const asked = [];
+let written = 0; // writing requests
 const PIECES = [
   { type: "title", text: "Exam <b>Week</b>" },
   { type: "text", text: "Kal milte hain." },
@@ -37,7 +39,7 @@ const groq = createServer(async (request, response) => {
     const start = body.indexOf("RIFF");
     const size = body.readUInt32LE(start + 40) + 44;
     heard.push(Buffer.from(body.subarray(start, start + size)));
-    reply = { text: SAID, words: SAID.split(" ").map((word, i) => ({ word, start: i * 0.3, end: (i + 1) * 0.3 })) };
+    reply = { text: saying, words: saying.split(" ").map((word, i) => ({ word, start: i * 0.3, end: (i + 1) * 0.3 })) };
   } else if (body.includes("Flowchart:")) {
     const message = JSON.parse(body).messages[1].content;
     asked.push(message);
@@ -45,6 +47,7 @@ const groq = createServer(async (request, response) => {
     const answer = asked.length === 1 ? { operations: [], question: "Kis box se pehle?" } : { operations: [add], question: null };
     reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
   } else {
+    written++;
     reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ pieces: PIECES }) } }] };
   }
   response.setHeader("Content-Type", "application/json");
@@ -53,7 +56,7 @@ const groq = createServer(async (request, response) => {
 
 async function check() {
   await new Promise((resolve) => groq.listen(0, "127.0.0.1", resolve));
-  const server = await startServer(PORT, ["--var", "DEVICE_LIMIT:7"],
+  const server = await startServer(PORT, ["--var", "DEVICE_LIMIT:10"],
     { GROQ_API_KEY: KEY, GROQ_URL: `http://127.0.0.1:${groq.address().port}` });
 
   // The pretend microphone plays the Mac's built-in voice, over and over.
@@ -214,6 +217,27 @@ async function check() {
   const gap = await page.read(`document.getElementById("rod").getBoundingClientRect().top
     - [...document.querySelectorAll("#letter .block")].at(-1).getBoundingClientRect().bottom`);
   assert.ok(gap > 0 && gap < 120, `the last block is ${gap}px above the rod`);
+  // Common sense: no writing request for plain English or a command
+  const [requests, changesAsked] = [written, asked.length];
+  const lastBlock = () => page.read("[...document.querySelectorAll('#letter .block')].at(-1).querySelector('.ink')?.textContent");
+  saying = "um i think we should leave before the rain";
+  await holdKey();
+  await until("the plain sentence", async () => (await status()).startsWith("Typed in"));
+  await until("all of it", async () => (await lastBlock()) === "I think we should leave before the rain.");
+  saying = "Undo that.";
+  await holdKey();
+  await until("undone", async () => (await status()) === "Undone.");
+  assert.notEqual(await lastBlock(), "I think we should leave before the rain.");
+  await clickChart();
+  saying = "Remove khana pack karo";
+  await holdKey();
+  await until("the change", async () => (await status()).startsWith("Changed in"));
+  assert.ok(!(await charts()).at(-1).includes("Khana pack karo"));
+  await press("Escape");
+  assert.deepEqual([written, asked.length], [requests, changesAsked], "the AI was asked");
+  saying = SAID;
+  step("plain English, a spoken undo and a simple flowchart change never ask the AI");
+
   const blocksBefore = await page.read("document.querySelectorAll('#letter .block').length");
   await click("open-home");
   await until("the list", () => page.read("document.querySelectorAll('#letters li').length === 1"));
@@ -226,7 +250,7 @@ async function check() {
   step("talking on the list of letters starts a new page");
   await holdKey();
   await until("the limit message", async () => (await status()).startsWith("You've used today's recordings"));
-  assert.equal(heard.length, 7);
+  assert.equal(heard.length, 10);
   step("the daily limit is counted by the real storage and explained");
 
   // Typing by hand

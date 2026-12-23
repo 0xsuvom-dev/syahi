@@ -11,7 +11,7 @@ const SILENCE = new Float32Array(16_000).fill(0.001);
 const WORDS = [{ word: "hello", start: 0, end: 1 }];
 const PIECES = [{ type: "text", text: "Hello." }];
 
-let target, edits, heard, now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
+let understood, target, edits, heard, now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
 
 beforeEach(() => {
   now = 0;
@@ -23,6 +23,7 @@ beforeEach(() => {
   pieces = [];
   calls = [];
   target = null;
+  understood = () => null;
   edits = [];
   server = {
     edit: async (...args) => (calls.push("edit"), edits.push(args.slice(0, 3)), { operations: ["change"], question: null }),
@@ -38,6 +39,8 @@ beforeEach(() => {
     server: { transcribe: (...a) => server.transcribe(...a), write: (...a) => server.write(...a),
       edit: (...a) => server.edit(...a) },
     chooseTarget: () => target,
+    understand: (...args) => understood(...args),
+    onCommand: (command) => { calls.push(command); return "undone"; },
     onEdit: (...args) => { edits.push(args); return "edited"; },
     onState: (state, message) => {
       states.push(state);
@@ -183,4 +186,23 @@ test("cancel says whether there was anything to cancel", async () => {
   assert.equal(session.cancel(), false);
   await session.press();
   assert.equal(session.cancel(), true);
+});
+
+test("common sense skips the writing request, and only that", async () => {
+  understood = () => ({ pieces: PIECES });
+  await hold();
+  assert.deepEqual([calls, messages, pieces], [["transcribe"], ["done"], PIECES]);
+
+  calls = [];
+  understood = () => ({ command: "undo" });
+  await hold();
+  assert.deepEqual([calls, messages.at(-1), session.state], [["transcribe", "undo"], "undone", "idle"]);
+
+  calls = [];
+  edits = [];
+  target = { chart: { id: "c" }, previous: null };
+  understood = (transcript, chart) => ({ change: { operations: [transcript, chart], question: null } });
+  await hold();
+  assert.deepEqual(calls, ["transcribe"]);
+  assert.deepEqual(edits, [[target, { operations: ["hello", target], question: null }, "hello"]]);
 });

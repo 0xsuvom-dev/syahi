@@ -26,7 +26,7 @@ npm start
 
 Open <http://localhost:8787> in your browser. Press `Ctrl+C` in Terminal to stop.
 
-Each recording uses one speech and one writing request from your Groq account.
+Each recording uses one speech request, and usually one writing request, from your Groq account.
 
 ## Checks (no key needed)
 

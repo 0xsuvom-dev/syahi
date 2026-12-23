@@ -1,5 +1,6 @@
 import { APP_NAME } from "./app-info.js";
 import { applyOperations, InvalidEdit } from "./core/chart-edit.js";
+import { understand } from "./core/common-sense.js";
 import { createHistory } from "./core/history.js";
 import { fileName, letterText } from "./core/letter-text.js";
 import * as L from "./core/letter.js";
@@ -37,13 +38,13 @@ const note = (text) => { if (session.state === "idle") say(text); };
 
 // Settings, kept in this browser
 
-const settings = { sounds: true, strike: true, ...JSON.parse(localStorage.getItem("syahi.settings") ?? "{}") };
+const settings = { sounds: true, strike: true, quick: true, ...JSON.parse(localStorage.getItem("syahi.settings") ?? "{}") };
 const sounds = createSounds();
 function applySettings() {
   sounds.muted = !settings.sounds;
   localStorage.setItem("syahi.settings", JSON.stringify(settings));
 }
-for (const name of ["sounds", "strike"]) {
+for (const name of ["sounds", "strike", "quick"]) {
   const box = find(`set-${name}`);
   box.checked = settings[name];
   box.addEventListener("change", () => {
@@ -345,6 +346,51 @@ const needle = find("needle");
 const pointNeedle = (level) => { needle.style.transform = `rotate(${-55 + level * 110}deg)`; };
 pointNeedle(0);
 
+/** Spoken commands. Each returns the code of the message to show. */
+const COMMANDS = {
+  undo() {
+    if (!history.canUndo) return "nothing-to-undo";
+    undo();
+    return "undone";
+  },
+  redo() {
+    if (!history.canRedo) return "nothing-to-redo";
+    redo();
+    return "redone";
+  },
+  "new-page"() {
+    const blank = L.isBlank(history.current);
+    if (blank && view === "letter") return "already-new";
+    newPage();
+    return blank ? "letters" : "new-page";
+  },
+  "delete-last"() {
+    const last = history.current.blocks.at(-1);
+    if (!last) return "nothing-to-remove";
+    change(L.deleteBlock(history.current, last.id));
+    return "removed";
+  },
+  async copy() {
+    if (L.isBlank(history.current)) return "nothing-to-write";
+    try {
+      await navigator.clipboard.writeText(letterText(history.current));
+      return "copied";
+    } catch {
+      return "copy-failed";
+    }
+  },
+  letters() {
+    setView("home");
+    return "letters";
+  },
+  "lamp-on": () => lamp(true),
+  "lamp-off": () => lamp(false),
+};
+function lamp(lit) {
+  if ((document.body.dataset.lamp === "on") !== lit) toggleLamp();
+  return lit ? "lamp-on" : "lamp-off";
+}
+
 const session = createSession({
   recorder: createRecorder({ onLevel: pointNeedle }),
   server,
@@ -357,6 +403,11 @@ const session = createSession({
     find("talk").hidden = state === "failed";
   },
   chooseTarget,
+  understand: (transcript, chart) => (settings.quick ? understand(transcript, chart) : null),
+  onCommand(command) {
+    const anywhere = ["new-page", "letters"].includes(command);
+    return view === "home" && !anywhere ? "open-first" : COMMANDS[command]();
+  },
   onEdit: editChart,
   onPieces(pieces, { words, samples }) {
     const inked = addVoiceInk(pieces, words, samples, WAV_RATE);

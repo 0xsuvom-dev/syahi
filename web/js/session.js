@@ -16,9 +16,13 @@ export const LONGEST_HOLD = 5 * 60 * 1000;
  * { chart, previous }, where previous is the { command, question } this recording answers. The words
  * go there whatever is selected later: onEdit(target, edit, transcript) returns a message code.
  *
+ * understand(transcript, target) may settle it without the AI; see core/common-sense.js. It returns
+ * { command }, { change }, { pieces } or null. onCommand(command) returns a message code.
+ *
  * A message is a code that messages.js turns into a sentence.
  */
-export function createSession({ recorder, server, onState, onPieces, onEdit, chooseTarget = () => null, clock = globalThis }) {
+export function createSession({ recorder, server, onState, onPieces, onEdit, chooseTarget = () => null,
+  understand = () => null, onCommand, clock = globalThis }) {
   let state = "idle";
   let job = 0; // goes up whenever older work should be ignored
   let heardAt = 0;
@@ -107,11 +111,19 @@ export function createSession({ recorder, server, onState, onPieces, onEdit, cho
     if (!transcript) return finish({ code: "silence" });
     const seconds = () => (clock.performance.now() - started) / 1000;
 
+    const known = understand(transcript, target);
+    if (known?.command) {
+      const { command } = known;
+      finish(); // first, because a command may open another letter
+      const code = await onCommand(command);
+      if (state === "idle") onState(state, { code });
+      return;
+    }
     become("writing");
     if (target) {
       let change;
       try {
-        change = await server.edit(target.chart, transcript, target.previous, signal);
+        change = known?.change ?? await server.edit(target.chart, transcript, target.previous, signal);
       } catch (error) {
         return fail(error);
       }
@@ -121,7 +133,7 @@ export function createSession({ recorder, server, onState, onPieces, onEdit, cho
 
     let result;
     try {
-      result = await server.write(transcript, signal);
+      result = known ?? await server.write(transcript, signal);
     } catch {
       result = { pieces: [{ type: "text", text: transcript }], asSpoken: true };
     }

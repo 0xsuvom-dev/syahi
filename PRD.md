@@ -267,6 +267,18 @@ The page always reads and writes the copy in the browser (IndexedDB), so letters
 - Do not call this end-to-end encryption: the server can read a letter while saving or sending it. Never log one.
 - Copies on the device are not encrypted. Say in the privacy page to sign out on a shared computer.
 
+### 4.10 Common sense
+
+Every recording still needs Groq to turn speech into words. After that, simple rules in the page decide whether the writing model is needed. They cover English only; Hinglish always goes to the AI.
+
+- **Plain English**, up to 60 words: remove "um" and "uh", fix capitals and the last full stop, and type it at once.
+- **Commands**, only when they are the whole recording: undo, redo, new page, delete the last paragraph, copy this, show my letters, lamp on or off. "Type undo that" writes the words instead.
+- **One simple change to a selected flowchart**, when the boxes are named exactly: add, remove, rename, connect, disconnect or change shape.
+- **Everything else goes to the AI:** corrections ("no wait", "actually"), fillers such as "you know" and "like", repeated words, and anything that hints at a title, table, list, steps or flowchart.
+- The rules must be certain. When in doubt, ask the AI. A setting turns them off.
+
+They save time and writing requests. They do not allow more recordings in a day, because each still uses one speech request.
+
 ## 5. Technology
 
 | Part | Choice | Reason |
@@ -318,7 +330,7 @@ Hold to talk ─► Recorder ─► WAV in memory
 * through the Syahi server, which adds the user's own Groq key
 ```
 
-There are two Groq requests per recording: one for speech, one for writing. Do not describe it as "one API call".
+There are at most two Groq requests per recording: one for speech, and one for writing unless common sense (4.10) settles it. Do not describe it as "one API call".
 
 ### The server
 
@@ -740,13 +752,19 @@ Selection, `/api/edit`, all eight operations, checks, changed-parts animation, q
 
 ### Milestone 6: letters and saving
 
-Home, search, bin, backup and restore, stamps, copy, saving as picture, story, PDF and text, and clean view. Letters stay on this device until milestone 8, but are stored in the form that sync needs: a version and an "unsent" mark for each.
+Home, search, bin, backup and restore, stamps, copy, saving as picture, story, PDF and text, and clean view. Letters stay on this device until milestone 9, but are stored in the form that sync needs: a version and an "unsent" mark for each.
 
 **Done when:** a backup from one browser restores in another, saved pictures and PDFs match the page, clean view shows no controls, and copied text pastes correctly into Notes, WhatsApp and Google Docs.
 
-### Milestone 7: accounts and Groq keys
+### Milestone 7: common sense
 
-Supabase, email and password, sessions, the key guide, encrypted keys, Settings, and moving the AI requests from the shared key to each user's own. Until then, milestones 5 and 6 keep using my key from the Terminal window.
+The rules in 4.10: plain English, spoken commands and simple flowchart changes without the writing model, with a setting to turn it off.
+
+**Done when:** in the 30 recorded clips, every Hinglish clip and every one asking for a table, flowchart or heading still goes to the AI; every bench command settled here gives the expected chart; and a check in Chrome sees no writing request for the simple cases.
+
+### Milestone 8: accounts and Groq keys
+
+Supabase, email and password, sessions, the key guide, encrypted keys, Settings, and moving the AI requests from the shared key to each user's own. Until then, milestones 5 to 7 keep using my key from the Terminal window.
 
 I must set up a Supabase project now, and an email service with a domain before inviting anyone. Give me exact steps. Build and test with my own address first, which Supabase's built-in emails can reach.
 
@@ -757,7 +775,7 @@ I must set up a Supabase project now, and an email service with a domain before 
 - Tests cover wrong passwords, too many attempts, used and expired links, a forged session, a request from another website, a stolen database without the secret, the page's own Supabase access reading nothing, and account deletion.
 - A security review of the sign-in and key code has no serious finding left open.
 
-### Milestone 8: sync
+### Milestone 9: sync
 
 The encrypted `letters` table, its endpoints, sending and receiving in the background, copies when two devices disagree, and moving letters already on the device into the account, after asking.
 
@@ -768,13 +786,13 @@ The encrypted `letters` table, its endpoints, sending and receiving in the backg
 - The database holds no readable word of a marked letter, and neither does any log.
 - Typing on a full letter is as smooth as in milestone 3.
 
-### Milestone 9: front page
+### Milestone 10: front page
 
 The scroll story in 9.4, on the real drawing code.
 
 **Done when:** it holds 60 frames a second in Chrome with a 4× slowed processor, works in Safari and Firefox and on a phone, reads well with reduced motion and without JavaScript, and three people of the target age can say what Syahi does after one scroll.
 
-### Milestone 10: put it online
+### Milestone 11: put it online
 
 Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, privacy page, demo video script and benchmark results.
 
