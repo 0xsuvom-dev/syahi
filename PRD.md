@@ -26,6 +26,8 @@ Two features make it different from other dictation apps:
 
 **First users (assumption, correct me if wrong):** students who think out loud in English or Hinglish and want notes and flowcharts without formatting them.
 
+**Launch size:** the first 20 users. Choose the simplest thing that works for 20 people. Do not build for scale yet.
+
 ## 2. Goals and non-goals
 
 ### Goals
@@ -35,6 +37,7 @@ Two features make it different from other dictation apps:
 | Fast | Median 1.5 s or less from key release to first typed letter, for a 10 s recording on home Wi-Fi |
 | Clean Hinglish | Output is always in Latin letters: "kal milte hain", never Devanagari |
 | Diagram edits work | At least 27 of 30 test commands give the intended chart |
+| No setup | A new user never sees an API key, account or sign-up |
 | Nothing gets lost | If any AI step fails, the raw transcript still lands on the page |
 | Demo-friendly | Both special features can be shown in a 30 s video |
 
@@ -42,7 +45,7 @@ The numbers are targets to measure, not claims to publish. Publish only measured
 
 ### Not in this version
 
-Accounts, payments, a server, Windows, Linux, iPhone, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter, automatic updates.
+Accounts, payments, users' own API keys, backup AI providers, scaling past about 20 users, Windows, Linux, iPhone, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter, automatic updates.
 
 ## 3. Main flows
 
@@ -158,7 +161,7 @@ While recording, a small needle on the capsule follows the microphone level, so 
 ### 4.6 First run
 
 1. A one-screen welcome with a self-typing sentence.
-2. Paste a Groq API key, with a link to get one. Check it with a small request before saving.
+2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them.
 3. Allow the microphone.
 4. Allow Accessibility, explained as "needed to hear your shortcut and paste into other apps". The page must still work without it: provide a record button and a shortcut that works while Syahi is in front.
 5. Try one recording.
@@ -170,10 +173,12 @@ While recording, a small needle on the capsule follows the microphone level, so 
 | App | Swift, SwiftUI, AppKit where needed; macOS 14+ | Global keys, pasting and the notch need native access |
 | Project file | XcodeGen (`project.yml`) | Easy to read and edit as text |
 | Audio | AVAudioEngine, converted to 16 kHz mono 16-bit WAV | Small and matches Whisper's input |
-| Speech to text | Groq `whisper-large-v3-turbo` | Low cost and fast; milestone 1 tests it against `whisper-large-v3` |
+| Speech to text | Groq `whisper-large-v3` | Chosen in milestone 1 over `whisper-large-v3-turbo`: fewer Hinglish mistakes that change the meaning, for about 0.2 s more delay |
 | Writing and edits | Groq `openai/gpt-oss-20b`, strict JSON schema, low reasoning effort | Groq lists it as supporting strict output |
 | Network | URLSession | No dependency needed |
-| Key storage | macOS Keychain | Never store the key in a file |
+| Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler` | Keeps the Groq key off users' Macs; the free plan is enough for 20 users |
+| Usage counts | One SQLite-backed Durable Object | Exact daily counts; included in the free plan |
+| Key storage | Cloudflare Worker secret | The key is never in the app, in Git or in a file that could be committed |
 | Letters | One JSON file per letter in Application Support | Simple and easy to inspect |
 | Benchmarks | Python 3.11+, `requests` | Separate from the app |
 | Fonts | Special Elite (Apache 2.0) for typed text, Courier Prime (OFL) for interface | Bundle both licence files |
@@ -187,12 +192,12 @@ App Sandbox must be off, because the app pastes into other apps. So distribute i
 ```text
 Right Option ─► Recorder ─► WAV in memory
                               ├─► Loudness (local)
-                              └─► Groq Whisper ─► transcript + word times
+                              └─► Groq Whisper* ─► transcript + word times
                                                         │
               ┌─────────────────────────────────────────┤
               │ flowchart selected                      │ otherwise
               ▼                                         ▼
-       Groq LLM: operations                    Groq LLM: pieces
+       Groq LLM*: operations                   Groq LLM*: pieces
               │                                         │
        validate + apply                   ┌─────────────┴────────────┐
               │                     Syahi in front            another app in front
@@ -200,9 +205,29 @@ Right Option ─► Recorder ─► WAV in memory
        animate changes          align words, add voice ink     plain text, paste
                                           ▼
                                     type onto the page
+
+* through the Syahi server, which adds the Groq key
 ```
 
 There are two Groq requests per recording: one for speech, one for writing. Do not describe it as "one API call".
+
+### The server
+
+A small Cloudflare Worker sits between the app and Groq. It holds the key, the prompts, the schemas and the model names, so these can be improved without users updating the app.
+
+| Endpoint | App sends | Server returns |
+|---|---|---|
+| `POST /transcribe` | the WAV | transcript and word times |
+| `POST /write` | transcript | pieces |
+| `POST /edit` | chart, transcript, and any previous command and question | operations or a question |
+
+- Only these three jobs are possible. The app cannot choose a model or send its own prompt, so the server is no use to anyone wanting a free general chatbot.
+- The app creates a random device ID on first launch and sends it with each request. It contains no personal information.
+- **Limits, stored as settings that can change without an app update:** 20 recordings a day per device, and 95 a day for everyone together. The total stays just under Groq's free limit of 100 requests a day per model. Count a recording at `/transcribe`, and cap `/write` and `/edit` calls at the same totals.
+- A device ID can be faked, so the total cap is the real protection.
+- Reject audio over 10 MB, and transcripts or charts far larger than a 5-minute recording could produce.
+- Never log or store audio, transcripts, charts or results. Store only the daily counts.
+- Convert Devanagari to Latin letters before `/write` and `/edit` call Groq, as `bench/wer.py` does. Otherwise the model sometimes copies it.
 
 Decide the destination (page, flowchart or other app) **when recording starts**, and keep it if the user switches windows. If the target app is no longer in front when text is ready, copy the text and show "Copied, press Cmd+V".
 
@@ -213,11 +238,12 @@ project.yml
 Sources/
   App/         AppInfo, app entry, menu bar, settings, first run
   Capture/     HotkeyMonitor, Recorder, LoudnessMeter
-  Groq/        GroqClient, TranscriptionRequest, ComposeRequest, DiagramEditRequest, Prompts
+  Server/      ServerClient, TranscriptionRequest, ComposeRequest, DiagramEditRequest
   Core/        Letter, WordAligner, VoiceInk, DiagramGraph, DiagramLayout, LetterStore
   Paper/       PaperView, PaperTexture, Capsule, Typist, BlockViews, Stamps, Sounds, Exporter
   Output/      Paster, NotchPill
-Tests/         unit tests for Core and for Groq response decoding
+Tests/         unit tests for Core and for server response decoding
+server/        Cloudflare Worker, prompts, schemas, daily limits, tests
 bench/         Python scripts, commands.json, results
 Resources/     fonts and licences
 ```
@@ -262,6 +288,8 @@ Audio is deleted once the result lands. Only the levels are kept.
 
 ## 8. Groq contracts
 
+The server makes these requests, not the app. The prompts below are the starting versions. The tuned ones are in `bench/contracts.py`; use those.
+
 ### 8.1 Transcription
 
 `POST https://api.groq.com/openai/v1/audio/transcriptions` as multipart form data:
@@ -269,11 +297,12 @@ Audio is deleted once the result lands. Only the levels are kept.
 | Field | Value |
 |---|---|
 | `file` | the WAV |
-| `model` | `whisper-large-v3-turbo` |
+| `model` | `whisper-large-v3` |
 | `response_format` | `verbose_json` |
 | `timestamp_granularities[]` | `word` |
 | `temperature` | `0` |
-| `language` | omit for Auto; `en` or `hi` when chosen in Settings |
+| `language` | `en`, for Hinglish too. Left out, Whisper writes Hinglish in Devanagari |
+| `prompt` | the short Hinglish style example in `bench/contracts.py`, which keeps Hinglish in Latin letters |
 
 Free accounts are limited to 25 MB per file. Five minutes of 16 kHz mono 16-bit WAV is about 9.6 MB.
 
@@ -512,13 +541,15 @@ A small black pill joined to the notch, or at the top centre on screens without 
 | No internet, or speech request fails | Keep the audio in memory and offer Retry; delete it on cancel or quit |
 | Writing request fails | Use the raw transcript and show "Typed as spoken" |
 | Diagram edit fails | Leave the chart as it was; offer Retry |
-| Rate limit (HTTP 429) | Read `retry-after` and show the wait time |
-| Invalid key (HTTP 401) | Open the key setting |
+| Groq is briefly busy (HTTP 429) | Read `retry-after` and show the wait time |
+| Device's daily limit reached | "You've used today's 20 recordings. More tomorrow." |
+| Everyone's daily limit reached | "Syahi is resting for today. Try again tomorrow." |
+| Groq rejects the key (HTTP 401) | Show "Syahi is having a problem"; the server logs the error without any user content |
 | Request takes over 20 s | Cancel it and treat it as failed |
 | Password field focused | Do not paste; copy nothing and show "Can't type into password fields" |
 | Paste not possible | Leave the text on the clipboard and say so |
 
-**Privacy.** Audio and text go to Groq using the user's own key. Say this during first run and in the README. There is no analytics and no server. Never write dictated text to logs.
+**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only daily counts per random device ID. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the app or on the server.
 
 **Known traps:**
 
@@ -544,9 +575,13 @@ I will record 30 clips: 10 English, 10 Hinglish and 10 asking for tables or flow
 
 ### Milestone 2: record and type
 
-Xcode project, stable signing, first run, key storage, recorder, Right Option, both Groq requests, and a plain unstyled window showing the text.
+The server with its limits, then the Xcode project, stable signing, first run, recorder, Right Option, both requests through the server, and a plain unstyled window showing the text.
 
-**Done when:** I can hold the key, speak and see clean text, and switching off Wi-Fi gives a useful error with a working Retry.
+**Done when:**
+- I can hold the key, speak and see clean text, without ever entering an API key.
+- Switching off Wi-Fi gives a useful error with a working Retry.
+- Server tests cover both daily limits, oversized input and a Groq failure.
+- The Groq key is not in the app, in Git or in any server log.
 
 ### Milestone 3: the paper
 
@@ -576,10 +611,12 @@ Pasting into other apps, clipboard restore, notch pill, Raw paste, Home, stamps 
 
 README, demo video script, benchmark results, `.dmg` build script and a one-page static website in the same paper style.
 
-**Done when:** a friend can install and use the app from the README alone.
+**Done when:** a friend can install and use the app from the README alone, without creating any account or key.
+
+**Before inviting the 20 users:** ask Groq whether its terms allow a free public app, since its agreement says its services are "not for consumer use". Then choose the daily limits: the free limit is about 5 recordings each per day for 20 people, so consider the paid tier with a spend limit.
 
 The README must include: a demo GIF at the top, the problem in two sentences, the architecture diagram, how word alignment works, measured median and 95th-percentile delay with the test setup, edit accuracy, known limits, privacy, and credit to NOTYPE.
 
 ## 12. Later ideas
 
-Tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
+Growing past 20 users, a backup AI provider, an optional own API key, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
