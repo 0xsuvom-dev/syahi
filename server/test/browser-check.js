@@ -1,5 +1,6 @@
 // The whole thing in real Chrome and the real Cloudflare runtime, with a pretend microphone and a
 // pretend Groq. Needs no key. Run with: npm run check:browser
+// SCREENSHOTS=folder saves pictures along the way.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -34,8 +35,11 @@ const PIECES = [
   { type: "title", text: "Exam <b>Week</b>" },
   { type: "text", text: "Kal milte hain." },
   { type: "table", columns: ["Day", "Subject"], rows: [["Monday", "Biology"]] },
-  { type: "diagram", title: "", nodes: [{ id: "1", label: "Idea", shape: "ellipse" },
-    { id: "2", label: "Ship", shape: "box" }], edges: [{ from: "1", to: "2", label: "yes" }] },
+  { type: "diagram", title: "", nodes: [{ id: "1", label: "Order aaya", shape: "ellipse" },
+    { id: "2", label: "Payment hua kya?", shape: "diamond" }, { id: "3", label: "Khana pack karo", shape: "box" },
+    { id: "4", label: "Customer ko call karo", shape: "box" }],
+  edges: [{ from: "1", to: "2", label: "" }, { from: "2", to: "3", label: "yes" },
+    { from: "2", to: "4", label: "no" }, { from: "4", to: "2", label: "" }] },
 ];
 const groq = createServer(async (request, response) => {
   const chunks = [];
@@ -100,21 +104,34 @@ async function check() {
   // The pretend microphone plays the Mac's built-in voice, over and over.
   execFileSync("say", ["-o", join(folder, "mic.wav"), "--file-format=WAVE", "--data-format=LEI16@16000",
     "one two three four five six seven eight nine ten eleven twelve"]);
-  const chrome = run(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(folder, "chrome")}`,
+  const openChrome = () => run(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(folder, "chrome")}`,
     "--no-first-run", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
     `--use-file-for-fake-audio-capture=${join(folder, "mic.wav")}`,
     "--disable-features=AudioServiceSandbox", // otherwise Chrome can't read that file
-    "--window-size=900,900", "about:blank"]);
-  const port = await until("Chrome", () => chrome.output.match(/DevTools listening on ws:\/\/[^:]+:(\d+)/)?.[1], 15_000);
-  const [tab] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
-  const page = await connect(tab.webSocketDebuggerUrl);
-  for (const area of ["Runtime", "Log", "Page", "Network"]) await page.send(`${area}.enable`);
+    "--window-size=1280,860", "about:blank"]);
+  async function openPage(chrome) {
+    const port = await until("Chrome", () => chrome.output.match(/DevTools listening on ws:\/\/[^:]+:(\d+)/)?.[1], 15_000);
+    const [tab] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
+    const page = await connect(tab.webSocketDebuggerUrl);
+    for (const area of ["Runtime", "Log", "Page", "Network"]) await page.send(`${area}.enable`);
+    return page;
+  }
+  let chrome = openChrome();
+  let page = await openPage(chrome);
+  const picture = async (name) => {
+    if (!process.env.SCREENSHOTS) return;
+    const { data } = await page.send("Page.captureScreenshot");
+    writeFileSync(join(process.env.SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
+  };
 
   const status = () => page.read("document.getElementById('status').textContent");
   const state = () => page.read("document.body.dataset.state");
   describe = async () => `Page: ${await state()} "${await status()}"\nProblems: ${JSON.stringify(page.problems)}\n`
     + `Server: ${server.output.slice(-1500)}`;
-  const letter = () => page.read("document.getElementById('letter').innerText");
+  const letter = () => page.read(`[...document.querySelectorAll("#letter .ink, #letter table, #letter svg")]
+    .map((n) => n.getAttribute("aria-label") ?? n.innerText).join("\\n")`);
+  const typedOut = () => until("the typing to finish",
+    () => page.read("!document.querySelector('.unstruck, .drawing, .block[hidden]')"), 10_000);
   const key = (type, code, name = "Alt") => page.send("Input.dispatchKeyEvent", { type, code, key: name });
   const click = (id) => page.read(`document.getElementById("${id}").click()`);
   const offline = (value) => page.send("Network.emulateNetworkConditions",
@@ -125,17 +142,34 @@ async function check() {
     await wait(ms);
     await key("keyUp", "AltRight");
   }
+  async function press(name, code = name, modifiers = 0) {
+    const text = modifiers ? undefined : name === "Enter" ? "\r" : name.length === 1 ? name : undefined;
+    const virtual = { Backspace: 8, Enter: 13, Escape: 27, ArrowUp: 38, ",": 188, ".": 190 }[name] ?? name.toUpperCase().charCodeAt(0);
+    const about = { key: name, code, modifiers, windowsVirtualKeyCode: virtual };
+    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...about });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...about });
+  }
+  const typeKeys = async (text) => { for (const each of text) await press(each); };
+  const ready = () => until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
   const step = (name) => console.log(`ok  ${name}`);
 
   await page.send("Page.navigate", { url: SITE });
   await until("the welcome", () => page.read("!document.getElementById('welcome')?.hidden && document.readyState === 'complete'"));
+  await wait(200);
+  await picture("welcome");
   await click("allow");
-  await until("the desk", () => page.read("!document.getElementById('desk').hidden"));
+  await ready();
   step("first run asks for the microphone, never for a key");
 
   await holdKey();
   await until("text", async () => (await status()).startsWith("Typed in"));
-  assert.match(await letter(), /Exam <b>Week<\/b>\s+Kal milte hain\.\s+Day\s+Subject\s+Monday\s+Biology\s+Idea → \(yes\) Ship/);
+  await wait(500);
+  assert.ok(await page.read("Boolean(document.querySelector('.unstruck'))"), "the text should type itself out");
+  await picture("typing");
+  await typedOut();
+  assert.match(await letter(), /EXAM <B>WEEK<\/B>\s+Kal milte hain\.\s+DAY\s+SUBJECT\s+Monday\s+Biology\s+Flowchart\. Order aaya goes to Payment hua kya\?\. Payment hua kya\? goes to Khana pack karo if yes\./);
+  await wait(1700);
+  await picture("dictated");
   const seconds = wavSeconds(heard[0].buffer.slice(heard[0].byteOffset, heard[0].byteOffset + heard[0].length));
   assert.ok(seconds > 0.7 && seconds < 2.5, `recording length ${seconds}`);
   const loudest = Math.max(...new Int16Array(new Uint8Array(heard[0].subarray(44)).buffer)) / 32_767;
@@ -174,18 +208,113 @@ async function check() {
 
   await holdKey();
   await until("text", async () => (await status()).startsWith("Typed in"));
-  assert.ok(await page.read(`document.getElementById("letter").lastElementChild.getBoundingClientRect().bottom
-    <= document.querySelector("footer").getBoundingClientRect().top`), "new text is behind the bottom bar");
+  await typedOut();
+  await wait(1700);
+  const gap = await page.read(`document.getElementById("rod").getBoundingClientRect().top
+    - [...document.querySelectorAll("#letter .block")].at(-1).getBoundingClientRect().bottom`);
+  assert.ok(gap > 0 && gap < 120, `the last block is ${gap}px above the rod`);
   await holdKey();
   await until("the limit message", async () => (await status()).startsWith("You've used today's recordings"));
   assert.equal(heard.length, 4);
   step("the daily limit is counted by the real storage and explained");
 
-  if (process.env.SCREENSHOT) {
-    const { data } = await page.send("Page.captureScreenshot");
-    writeFileSync(process.env.SCREENSHOT, Buffer.from(data, "base64"));
+  // Typing by hand
+  await click("new");
+  assert.equal(await letter(), "");
+  await typeKeys("Dear June,");
+  await press("Enter");
+  await typeKeys("see you sooon");
+  const inkText = () => page.read("[...document.querySelectorAll('#letter .ink')].map((n) => n.textContent)");
+  assert.deepEqual(await inkText(), ["Dear June,", "see you sooon"]);
+  await press("Backspace");
+  assert.equal(await page.read("document.querySelectorAll('.struck').length"), 1);
+  assert.equal(await page.read("document.getElementById('count').textContent"), "22 / 3,000");
+  const COMMAND = 4;
+  await press("z", "KeyZ", COMMAND);
+  await press("z", "KeyZ", COMMAND);
+  assert.notDeepEqual(await inkText(), ["Dear June,", "see you sooon"]);
+  await press("z", "KeyZ", COMMAND + 8);
+  await press("z", "KeyZ", COMMAND + 8);
+  assert.equal(await page.read("document.querySelectorAll('.struck').length"), 1);
+  const offBy = await page.read(`Math.abs(document.querySelector(".caret").getBoundingClientRect().left
+    - new DOMMatrix(document.getElementById("capsule").style.transform).e)`);
+  assert.ok(offBy < 1, `the capsule is ${offBy}px from the next letter`);
+  step("typing, Enter, striking out, undo and redo");
+
+  await press("ArrowUp");
+  await press("ArrowUp");
+  await picture("selected");
+  assert.match(await page.read("document.getElementById('announce').textContent"), /^Selected\. Dear June,/);
+  await press("Backspace");
+  assert.deepEqual(await inkText(), ["see you sooon"]);
+  await press("z", "KeyZ", COMMAND);
+  assert.deepEqual(await inkText(), ["Dear June,", "see you sooon"]);
+  step("a block can be selected, deleted and brought back");
+
+  // A letter full to 3,000 characters
+  const line = "Kal subah library mein milte hain aur notes bhi lete aana. ";
+  await page.send("Input.insertText", { text: line.repeat(50).slice(0, 2_800) });
+  await page.read(`(() => { window.slow = []; let last = performance.now();
+    window.behind = [];
+    const left = (selector) => document.querySelector(selector).getBoundingClientRect().left;
+    const tick = (now) => { behind.push(Math.abs(left("#capsule") - left(".caret"))); slow.push(now - last); last = now; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    window.costs = []; let at = 0; // from before the page's own handler to after it, layout included
+    addEventListener("beforeinput", () => { at = performance.now(); }, true);
+    addEventListener("beforeinput", () => { document.body.offsetHeight; costs.push(performance.now() - at); });
+  })()`);
+  for (const each of line.repeat(3)) {
+    await press(each);
+    await wait(12); // about 60 letters a second or less, faster than anyone types
   }
-  const files = ["", "js/app.js", "js/server.js", "js/session.js", "js/recorder.js"];
+  await picture("full");
+  const [costs, frames, behind] = await page.read(`[costs, slow, behind].map((list) => { const sorted = list.toSorted((a, b) => a - b);
+    return { middle: sorted[sorted.length >> 1], worst1in20: sorted[Math.floor(sorted.length * .95)], most: sorted.at(-1) }; })`);
+  const show = ({ middle, worst1in20, most }) => `${middle.toFixed(1)} / ${worst1in20.toFixed(1)} / ${most.toFixed(1)} ms`;
+  assert.ok(costs.middle > 0.05, "the key press was not measured");
+  assert.ok(costs.worst1in20 < 8, `a key press costs ${show(costs)}`);
+  assert.ok(frames.worst1in20 < 34, `frames take ${show(frames)}`);
+  assert.ok(behind.middle < 15, `the capsule trails the next letter by ${behind.middle}px`);
+  step(`3,000 characters: capsule ${behind.middle.toFixed(1)}px behind, key press ${show(costs)}, frame ${show(frames)} (middle / 95% / slowest)`);
+  await press("Enter");
+  await typeKeys("the end");
+
+  await click("lamp");
+  await wait(1900);
+  await picture("lamp");
+  await click("lamp");
+  await click("settings");
+  await wait(700);
+  await picture("settings");
+  await page.read("document.querySelector('dialog button').click()");
+  await click("paper");
+  await click("ink");
+  await wait(600);
+
+  // Close the whole browser and open it again
+  const before = await inkText();
+  assert.deepEqual(page.problems, []);
+  await page.send("Browser.close").catch(() => {});
+  await until("Chrome to close", () => chrome.exitCode !== null || chrome.signalCode !== null);
+  chrome = openChrome();
+  page = await openPage(chrome);
+  await page.send("Page.navigate", { url: SITE });
+  await ready();
+  assert.deepEqual(await inkText(), before);
+  assert.deepEqual(await page.read("[document.documentElement.dataset.paper, document.documentElement.dataset.ink]"), ["ivory", "blue"]);
+  await wait(300);
+  await picture("reopened");
+  step("the letter, its paper and its ink survive closing and reopening the browser");
+
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await wait(500);
+  assert.equal(await page.read("document.documentElement.scrollWidth"), 390);
+  await picture("phone");
+  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await typeKeys("ok");
+  assert.equal(await page.read("getComputedStyle(document.getElementById('machine')).display"), "none");
+  step("fits a phone, and stays still when the system asks for less motion");
+
+  const files = ["", "js/app.js", "js/server.js", "js/session.js", "js/recorder.js", "js/page.js"];
   for (const file of files) assert.ok(!(await (await fetch(`${SITE}/${file}`)).text()).includes("gsk"));
   assert.ok(!server.output.includes(KEY), "the key is in the server's output");
   assert.ok(!server.output.toLowerCase().includes(SAID), "dictated text is in the server's output");

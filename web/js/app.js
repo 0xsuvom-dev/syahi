@@ -1,52 +1,296 @@
 import { APP_NAME } from "./app-info.js";
-import { renderPiece } from "./blocks.js";
+import { createHistory } from "./core/history.js";
+import * as L from "./core/letter.js";
 import { listenForHold } from "./hold.js";
+import { listenForTyping } from "./keyboard.js";
 import { sentence } from "./messages.js";
+import { createPage } from "./page.js";
 import { askForMicrophone, createRecorder } from "./recorder.js";
 import * as server from "./server.js";
 import { createSession } from "./session.js";
+import { createSounds } from "./sounds.js";
+import { createSaver, openLast } from "./store.js";
+import { paintDark, paintMachine, paintPaper } from "./texture.js";
+
+const LAMP_HOLD = 500; // milliseconds
+const PAPER_NAMES = { cream: "Cream", ivory: "Ivory", grey: "Grey" };
+const INK_NAMES = { black: "Black", blue: "Blue-black", brown: "Brown" };
 
 const find = (id) => document.getElementById(id);
-const [welcome, desk, letter, status, talk, retry, discard] =
-  ["welcome", "desk", "letter", "status", "talk", "retry", "discard"].map(find);
+const on = (id, action) => find(id).addEventListener("click", action);
+const touch = matchMedia("(hover: none)").matches;
+const root = document.documentElement;
 
 for (const node of document.querySelectorAll("[data-app-name]")) node.textContent = APP_NAME;
+
+const say = (text) => { find("status").textContent = text; };
+/** A small message that never hides news about a recording. */
+const note = (text) => { if (session.state === "idle") say(text); };
+
+// Settings, kept in this browser
+
+const settings = { sounds: true, strike: true, ...JSON.parse(localStorage.getItem("syahi.settings") ?? "{}") };
+const sounds = createSounds();
+function applySettings() {
+  sounds.muted = !settings.sounds;
+  localStorage.setItem("syahi.settings", JSON.stringify(settings));
+}
+for (const name of ["sounds", "strike"]) {
+  const box = find(`set-${name}`);
+  box.checked = settings[name];
+  box.addEventListener("change", () => {
+    settings[name] = box.checked;
+    applySettings();
+  });
+}
+applySettings();
+
+// The letter
+
+const page = createPage({
+  roll: find("roll"),
+  letter: find("letter"),
+  texture: find("texture"),
+  capsule: find("capsule"),
+  guide: find("guide"),
+  dark: find("dark"),
+}, {
+  strike: (count) => { if (count % 3 === 0) quietly("key", 0.5); },
+  feed: () => quietly("feed", 0.6),
+});
+const saver = createSaver(() => say("This browser isn't saving your letter. Leave private browsing, or free some space."));
+let history = null;
+let rang = false; // the bell rings once a line
+
+const talking = () => ["starting", "listening"].includes(session.state);
+const quietly = (kind, loudness) => { if (!talking()) sounds.play(kind, loudness); }; // not into the recording
+
+let painted = {};
+function dress({ paper, ink }) {
+  if (painted.paper !== paper || painted.width !== innerWidth || painted.height !== innerHeight) {
+    painted = { paper, width: innerWidth, height: innerHeight };
+    root.dataset.paper = paper;
+    const rod = find("roll").getBoundingClientRect().bottom;
+    paintPaper(find("texture"), paper);
+    paintMachine(find("machine"), paper);
+    paintDark(find("dark"), rod);
+  }
+  root.dataset.ink = ink;
+  find("paper").setAttribute("aria-label", `Paper: ${PAPER_NAMES[paper]}. Change paper`);
+  find("ink").setAttribute("aria-label", `Ink: ${INK_NAMES[ink]}. Change ink`);
+}
+
+function refresh() {
+  const letter = history.current;
+  dress(letter.style);
+  const length = L.letterLength(letter);
+  find("count").textContent = `${length.toLocaleString("en")} / ${L.FULL_LENGTH.toLocaleString("en")}`;
+  find("undo").disabled = !history.canUndo;
+  find("redo").disabled = !history.canRedo;
+  document.title = L.isBlank(letter) ? APP_NAME : `${L.letterName(letter)} - ${APP_NAME}`;
+  saver.save(letter);
+}
+
+function change(next, options) {
+  history.change(next);
+  page.show(next, options);
+  selectBlock(null);
+  refresh();
+}
+
+function travel(moved) {
+  if (!moved) return;
+  selectBlock(null);
+  page.show(history.current);
+  refresh();
+}
+const undo = () => travel(history.undo());
+const redo = () => travel(history.redo());
+
+function type(text) {
+  selectBlock(null);
+  history.change(L.typeText(history.current, text), { typing: text.length === 1 && text !== "\n" });
+  const { newLine, nearEdge } = page.typed(history.current);
+  refresh();
+  note("");
+  if (text === "\n") quietly("return");
+  else {
+    quietly(text === " " ? "space" : "key");
+    if (newLine) quietly("feed");
+    if (nearEdge && !rang) quietly("bell");
+  }
+  rang = nearEdge;
+}
+
+function backspace() {
+  const next = (settings.strike ? L.strikeLast : L.eraseLast)(history.current);
+  if (next === history.current) return;
+  history.change(next, { typing: true });
+  page.typed(next);
+  refresh();
+  quietly("key", 0.8);
+}
+
+// Selecting a block
+
+const remove = find("remove");
+function selectBlock(id) {
+  if (!id && !page.selected) return;
+  const node = page.select(id);
+  remove.hidden = !node;
+  if (!node) return;
+  node.append(remove);
+  note("");
+  const block = history.current.blocks.find((each) => each.id === id);
+  find("announce").textContent = `Selected. ${L.describeBlock(block)}. Press Delete to remove it.`;
+}
+
+function moveSelection(step) {
+  const ids = history.current.blocks.map((block) => block.id);
+  const at = page.selected ? ids.indexOf(page.selected) + step : ids.length - 1;
+  selectBlock(ids[at] ?? (step < 0 ? ids[0] : null));
+}
+
+function removeSelected() {
+  if (!page.selected) return;
+  find("desk").append(remove); // out of the block before it goes
+  change(L.deleteBlock(history.current, page.selected));
+  remove.hidden = true;
+  note("Removed. Undo brings it back.");
+  if (!touch) find("keys").focus({ preventScroll: true });
+}
+remove.addEventListener("click", (event) => {
+  event.stopPropagation();
+  removeSelected();
+});
+
+find("roll").addEventListener("click", ({ target }) => {
+  if (!getSelection().isCollapsed) return; // selecting words to copy
+  const block = target.closest(".block");
+  selectBlock(block && block.dataset.id !== page.selected ? block.dataset.id : null);
+  if (!block || !touch) find("keys").focus({ preventScroll: true });
+});
+
+// Recording
 
 const session = createSession({
   recorder: createRecorder(),
   server,
   onState(state, message) {
-    status.textContent = sentence(state, message);
+    if (state === "starting") page.finish();
+    if (state !== "idle" || message) say(sentence(state, message));
     document.body.dataset.state = state;
-    retry.hidden = discard.hidden = state !== "failed";
-    talk.hidden = state === "failed";
+    find("retry").hidden = find("discard").hidden = state !== "failed";
+    find("talk").hidden = state === "failed";
   },
   onPieces(pieces) {
-    letter.append(...pieces.map(renderPiece));
-    letter.lastElementChild.scrollIntoView({ block: "nearest" });
+    change(L.addPieces(history.current, pieces), { animate: true });
   },
 });
+on("retry", session.retry);
+on("discard", session.cancel);
 
-retry.addEventListener("click", session.retry);
-discard.addEventListener("click", session.cancel);
+// Toolbar
 
-function openDesk() {
-  welcome.hidden = true;
-  desk.hidden = false;
-  listenForHold(talk, session);
-  talk.focus();
+const next = (list, value) => list[(list.indexOf(value) + 1) % list.length];
+
+function toggleLamp() {
+  const lit = document.body.dataset.lamp !== "on";
+  document.body.dataset.lamp = lit ? "on" : "off";
+  find("lamp").setAttribute("aria-pressed", lit);
+}
+
+on("new", () => {
+  if (L.isBlank(history.current)) return note("This page is already new.");
+  quietly("feed");
+  change(L.createLetter(history.current.style));
+  note("New page. Your last letter is saved, and Undo goes back to it.");
+});
+on("paper", () => {
+  const paper = next(L.PAPERS, history.current.style.paper);
+  history.change(L.setStyle(history.current, { paper }));
+  refresh();
+  note(`${PAPER_NAMES[paper]} paper.`);
+});
+on("ink", () => {
+  const ink = next(L.INKS, history.current.style.ink);
+  history.change(L.setStyle(history.current, { ink }));
+  refresh();
+  note(`${INK_NAMES[ink]} ink.`);
+});
+on("lamp", toggleLamp);
+on("settings", () => find("options").showModal());
+on("undo", undo);
+on("redo", redo);
+
+let lampTimer = 0;
+const capsule = find("capsule");
+capsule.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  lampTimer = setTimeout(toggleLamp, LAMP_HOLD);
+});
+for (const kind of ["pointerup", "pointerleave", "pointercancel"]) {
+  capsule.addEventListener(kind, () => clearTimeout(lampTimer));
+}
+capsule.addEventListener("contextmenu", (event) => event.preventDefault());
+
+// A click on a button keeps the keyboard typing on the page.
+find("desk").addEventListener("mousedown", (event) => {
+  if (event.target.closest("button")) event.preventDefault();
+});
+
+// Opening
+
+async function openDesk() {
+  let letter = null;
+  try {
+    letter = await openLast();
+  } catch {
+    say("This browser isn't saving letters. Leave private browsing to keep them.");
+  }
+  history = createHistory(letter ?? L.createLetter());
+  find("welcome").hidden = true;
+  find("desk").hidden = false;
+  await document.fonts.ready;
+  await document.fonts.load('20px "Special Elite"');
+  dress(history.current.style);
+  page.resize();
+  page.show(history.current);
+  refresh();
+  if (!letter && !find("status").textContent) {
+    say(touch ? "Hold the button, talk, let go." : "Hold the button or Right Option (Right Alt), talk, let go. Or just type.");
+  }
+  addEventListener("resize", () => {
+    dress(history.current.style);
+    page.resize();
+  });
+  listenForHold(find("talk"), session);
+  listenForTyping(find("keys"), {
+    onText: type,
+    onBackspace: backspace,
+    onUndo: undo,
+    onRedo: redo,
+    onMove: moveSelection,
+    onScroll: page.scrollBy,
+    onDelete: removeSelected,
+    onLeave: () => selectBlock(null),
+    hasSelection: () => Boolean(page.selected),
+  });
+  if (!touch) find("keys").focus({ preventScroll: true });
+  document.body.dataset.ready = "yes";
 }
 
 if (localStorage.getItem("syahi.welcomed")) {
   openDesk();
 } else {
-  welcome.hidden = false;
-  find("allow").addEventListener("click", async () => {
+  find("welcome").hidden = false;
+  paintPaper(find("texture"), "cream");
+  on("allow", async () => {
     find("welcome-status").textContent = "";
     try {
       await askForMicrophone();
       localStorage.setItem("syahi.welcomed", "yes");
-      openDesk();
+      await openDesk();
     } catch (error) {
       find("welcome-status").textContent = sentence("idle", error);
     }

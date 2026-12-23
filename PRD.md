@@ -236,7 +236,9 @@ Decide the destination (page or flowchart) **when recording starts**, and keep i
 
 ```text
 web/           the site, served as it is
-  js/          app, recorder, WAV, server calls, and later: letters, paper, voice ink, flowcharts
+  js/          app, recorder, server calls, paper, sounds, saving
+    core/      rules that need no browser: letter, undo, flowchart layout
+  fonts/       Special Elite and Courier Prime, with their licences
 server/
   src/         Worker, Groq requests, prompts and schemas, daily limits
   test/        unit tests, and one full check in Chrome

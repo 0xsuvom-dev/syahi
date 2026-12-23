@@ -1,34 +1,82 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-paper="cream" data-ink="black">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Syahi</title>
   <meta name="description" content="Hold a key, talk, let go. Your words become clean text, tables and flowcharts.">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/SpecialElite-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
+  <canvas id="texture" aria-hidden="true"></canvas>
+
   <main id="welcome" hidden>
     <h1 data-app-name>Syahi</h1>
     <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
     <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
       into text. <span data-app-name>Syahi</span> does not store them.</p>
-    <button id="allow" type="button">Allow the microphone</button>
+    <button id="allow" class="main-button" type="button">Allow the microphone</button>
     <p id="welcome-status" role="alert"></p>
   </main>
 
   <main id="desk" hidden>
-    <h1 data-app-name>Syahi</h1>
-    <article id="letter" aria-label="Letter"></article>
+    <div id="margin" aria-hidden="true"></div>
+    <div id="roll"><article id="letter" aria-label="Letter"></article></div>
+    <canvas id="machine" aria-hidden="true"></canvas>
+
+    <div id="rod" aria-hidden="true"></div>
+    <canvas id="dark" aria-hidden="true"></canvas>
+    <div id="capsule" aria-hidden="true">
+      <div id="guide"></div>
+      <div id="shell"><i id="light"></i>syahi</div>
+    </div>
+
+    <textarea id="keys" aria-label="Type at the end of the letter" autocapitalize="sentences"
+      autocomplete="off" spellcheck="false"></textarea>
+    <button id="remove" type="button" hidden>Delete</button>
+
+    <header>
+      <button id="undo" type="button" aria-label="Undo" title="Undo" disabled>
+        <svg viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button id="redo" type="button" aria-label="Redo" title="Redo" disabled>
+        <svg viewBox="0 0 24 24"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5 5 0 0 0 0 10h3"/></svg></button>
+      <p id="count"></p>
+    </header>
+
     <footer>
       <p id="status" role="status"></p>
-      <button id="talk" type="button" aria-describedby="hint">Hold to talk</button>
-      <button id="retry" type="button" hidden>Retry</button>
-      <button id="discard" type="button" hidden>Discard</button>
-      <p id="hint">Or hold Right Option (Right Alt on Windows). Esc cancels.</p>
+      <p id="announce" class="spoken" role="status"></p>
+      <div id="actions">
+        <button id="talk" class="main-button" type="button" aria-describedby="status">Hold to talk</button>
+        <button id="retry" class="main-button" type="button" hidden>Retry</button>
+        <button id="discard" class="main-button quiet" type="button" hidden>Discard</button>
+      </div>
+      <div id="toolbar" role="toolbar" aria-label="Page tools">
+        <button id="new" type="button" aria-label="New page" title="New page">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="paper" type="button" title="Change paper">
+          <svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L18 7v13.5H6ZM14.5 3.5V7H18M9 11h6M9 14.5h6"/></svg></button>
+        <button id="ink" type="button" title="Change ink">
+          <svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.8 5.6 7.6 5.6 10.8a5.6 5.6 0 0 1-11.2 0C6.4 11.1 8.4 8.3 12 3.5Z"/><path class="filled" d="M7.2 14.5h9.6a4.8 4.8 0 0 1-9.6 0Z"/></svg></button>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="lamp" type="button" aria-label="Lamp" title="Lamp" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M8.5 4h7l3 8.5h-13ZM12 12.5V19M8 19.5h8"/></svg></button>
+        <button id="settings" type="button" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24"><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.3"/><circle cx="8.8" cy="16.5" r="2.3"/></svg></button>
+      </div>
     </footer>
+
+    <dialog id="options" aria-labelledby="options-title">
+      <form method="dialog">
+        <h2 id="options-title">Settings</h2>
+        <label><input id="set-sounds" type="checkbox"> Typewriter sounds</label>
+        <label><input id="set-strike" type="checkbox"> Backspace strikes the letter through, instead of erasing it</label>
+        <button class="main-button">Done</button>
+      </form>
+    </dialog>
   </main>
 
   <noscript>Syahi needs JavaScript to hear you.</noscript>

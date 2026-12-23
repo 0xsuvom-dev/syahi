@@ -45,5 +45,9 @@ npm run check:browser   # the whole thing in Chrome, with a pretend microphone a
 | `src/usage.js` | Daily limits. Set the numbers in `wrangler.jsonc` |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
 | `../web/js/recorder.js` | The microphone |
+| `../web/js/page.js` | The letter on the paper: typing out, rolling, the capsule |
+| `../web/js/texture.js` | Paints the paper, the machine behind it and the lamp's dark room |
+| `../web/js/store.js` | Saves letters in the browser |
+| `../web/js/core/` | Rules that need no browser: the letter, undo, flowchart layout, sounds |
 
 Recordings and text are never saved or logged. The server keeps only today's counts.
