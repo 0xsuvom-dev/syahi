@@ -10,14 +10,14 @@
 4. Before calling a Groq endpoint, check the current docs at console.groq.com/docs. Model names and limits change.
 5. Ask before adding any dependency that is not listed in section 5.
 6. Write all code and assets from scratch. NOTYPE (github.com/nishant-Tiwari24/notype) inspired the look. Do not copy its code, name, logo, sounds or sample letters. Credit it in the README.
-7. Never print, log or commit an API key.
-8. I know basic Python and am new to APIs, JavaScript and Cloudflare. When you need me to do something, give exact numbered steps.
+7. Never print, log or commit an API key, password, session token or server secret.
+8. I know basic Python and am new to APIs, JavaScript, Cloudflare and Google Cloud. When you need me to do something, give exact numbered steps.
 
 ## 1. Product
 
 Hold a key, talk, let go. Your words are typed onto a sheet of vintage paper as clean text, a table or a flowchart.
 
-Syahi is a website: open the link and start talking. A Mac app that pastes into other apps may come later (section 12).
+Syahi is a website. A visitor sees what it does on an animated front page, signs in, connects their own free Groq key by following a guide on the site, and starts talking. A Mac app that pastes into other apps may come later (section 12).
 
 Two features make it different from other dictation apps:
 
@@ -26,7 +26,7 @@ Two features make it different from other dictation apps:
 
 **Purpose:** a portfolio project and a small MVP that strangers can use by opening a link.
 
-**First users (assumption, correct me if wrong):** students who think out loud in English or Hinglish and want notes and flowcharts without formatting them.
+**First users (assumption, correct me if wrong):** Gen Z students, 18 or over, who think out loud in English or Hinglish and want notes and flowcharts without formatting them. Groq accepts only users aged 18 or over, so Syahi must too.
 
 **Launch size:** the first 20 users. Choose the simplest thing that works for 20 people. Do not build for scale yet.
 
@@ -39,7 +39,9 @@ Two features make it different from other dictation apps:
 | Fast | Median 1.5 s or less from key release to first typed letter, for a 10 s recording on home Wi-Fi |
 | Clean Hinglish | Output is always in Latin letters: "kal milte hain", never Devanagari |
 | Diagram edits work | At least 27 of 30 test commands give the intended chart |
-| No setup | A new user never sees an install, API key, account or sign-up |
+| Easy setup | At least 4 of 5 new testers get from the front page to their first typed words in under 5 minutes, without help. No install |
+| Keys stay private | After a user saves their Groq key, no page, reply, log or file ever contains it again |
+| Smooth front page | Scrolling stays at 60 frames a second on a mid-range phone |
 | Nothing gets lost | If any AI step fails, the raw transcript still lands on the page |
 | Demo-friendly | Both special features can be shown in a 30 s video |
 
@@ -47,7 +49,7 @@ The numbers are targets to measure, not claims to publish. Publish only measured
 
 ### Not in this version
 
-Accounts, payments, users' own API keys, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
+Payments, a shared Groq key, two-factor sign-in, sign-in options other than Google and email, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
 
 ## 3. Main flows
 
@@ -72,6 +74,21 @@ Accounts, payments, users' own API keys, backup AI providers, scaling past about
 4. `Cmd+Z` (`Ctrl+Z` on Windows) undoes the whole spoken command. `Esc` or a click on empty paper ends editing.
 
 Only a selected flowchart receives edit commands. The app never guesses whether speech is an edit.
+
+### D. A new user's first visit
+
+1. The front page shows what Syahi does as they scroll. Its button says "Start writing".
+2. They choose **Continue with Google**, or sign up with an email address and password and confirm the email.
+3. They land on the Groq key guide (4.7). They create a free key in a second tab, come back and paste it.
+4. Syahi tests the key and says "Connected".
+5. They allow the microphone and try one recording.
+
+A returning user who is signed in and connected goes straight to their last letter.
+
+### E. Save it
+
+1. User clicks Save and picks a picture, PDF or text file. It downloads to their device.
+2. Or they choose "Clean view", which hides every control, and take a screenshot.
 
 ## 4. Functional requirements
 
@@ -159,18 +176,76 @@ While recording, a small needle on the capsule follows the microphone level, so 
 
 ### 4.5 Letters, stamps and sharing
 
-- Letters are saved in this browser only. Say so on Home, and offer "Download backup" and "Restore backup", because clearing browser data deletes them.
+- Letters are saved in this browser only, even though users have accounts. Each account sees only its own letters, so two people can share a computer. Say so on Home, and offer "Download backup" and "Restore backup", because clearing browser data deletes them.
 - Home lists letters grouped by month, with search, create and delete. Deleted letters go to a bin for 30 days.
 - Name a letter from its first title or first few words.
 - Stamps: postmark with the date, received, wax seal, none. Draw them in code.
-- Export: PNG of the full letter, 1080 × 1920 PNG for stories, and copy as text. Exports include paper texture, voice ink and stamp.
+- **Save to this device:**
 
-### 4.6 First run
+| Choice | What the user gets |
+|---|---|
+| Picture | PNG of the full letter |
+| Story | 1080 × 1920 PNG; a long letter becomes several numbered pictures |
+| PDF | the browser's print window, with a print layout that has no controls and never cuts a line or flowchart in half |
+| Text | a `.md` file, with tables as Markdown and flowcharts as lines like `Idea → Draft` |
 
-1. A one-screen welcome with a self-typing sentence.
+- Pictures and PDFs include paper texture, voice ink and stamp. Name files after the letter, such as `exam-week.png`.
+- Files are made in the browser. Nothing is uploaded.
+- **Clean view** hides the toolbar, buttons, counter and status for a screenshot. A tap or `Esc` brings them back.
+- Copy as text, as in flow B.
+
+### 4.6 Accounts
+
+- **Two ways in:** Continue with Google, or email and password. Both are on one sign-in page, with "Forgot password?" and a way to switch between signing in and signing up.
+- Sign-up says that users must be 18 or over, and links to a short privacy page.
+- **Google:** use the authorization code flow with PKCE, `state` and `nonce`. Ask only for `openid email`. Identify the person by Google's `sub`, never by email.
+- **Email and password:**
+  - The address must be confirmed before the account can be used. Links work once and expire after 30 minutes.
+  - Passwords need at least 10 characters. Allow paste, password managers and a "show" button. Do not demand symbols or capitals.
+  - Store only a salted, slow hash: PBKDF2-SHA-256 with at least 600,000 rounds in total.
+  - Resetting a password ends every open session.
+- **The same person both ways:** join a Google sign-in to an existing account only if that account's email is confirmed. An unconfirmed account with that address is replaced, so nobody can claim someone else's address in advance.
+- **Sessions:** a random token in a `__Host-` cookie that is `HttpOnly`, `Secure` and `SameSite=Lax`. The database keeps only a hash of it. Sessions last 30 days.
+- Limit sign-in, sign-up and reset attempts per address and per network. Error messages never reveal whether an email has an account.
+- **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key and sessions at once. Letters in the browser are removed only if the user also ticks that box.
+
+### 4.7 Connect your Groq key
+
+Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has to make creating a key feel easy. It opens straight after the first sign-in, and later from Settings.
+
+**The whole guide is one page**, with the paste box always in view. Groq itself opens in a second tab, because other sites cannot show its console inside theirs.
+
+| Step | What the user reads and sees |
+|---|---|
+| 1. Why | "Syahi uses Groq to turn your voice into text. Your own key gives you your own free daily allowance." It names the limits, says that no card should be needed, and that Groq requires users to be 18 or over |
+| 2. Open Groq | A button to `console.groq.com/keys`, which opens a new tab. Sign in or create a free account there |
+| 3. Create the key | Press **Create API Key**, type "Syahi" as the name, and submit |
+| 4. Copy it | "Copy it now. Groq shows it only once." If they lost it, delete it and make another |
+| 5. Paste it here | A Paste button and a box, then **Connect** |
+
+- Each step has a small looping animation, drawn by us, of what to press. Do not copy Groq's logo or screenshots. The steps are also plain text, for reduced motion and screen readers.
+- When the user comes back to the tab, move to step 5 and focus the box. Read the clipboard only when they press Paste.
+- Check the shape first (it starts with `gsk_`), then test it on Groq's model list, which uses none of the daily allowance.
+- Every failure says what to do next: not a Groq key, key refused, model not allowed for this key, Groq busy, no internet.
+- "I'll do this later" opens the writing page. Typing, saving and exporting work without a key; Hold to talk leads back to the guide.
+- If Groq refuses a saved key later, keep the recording, explain, and offer the guide. Retry works once a new key is connected.
+- Before building the guide, walk through Groq's real screens and correct these steps. The button names here come from other companies' guides, not Groq's own docs.
+
+**Keeping the key private**
+
+- The key is sent once, over HTTPS, to our server. The box hides it like a password, and the page clears it straight after. It is never put in browser storage, a web address or an error message.
+- The server encrypts it with AES-256-GCM before storing it, with a fresh random value each time and tied to that user's ID. The encryption key is a Cloudflare secret, kept apart from the database, so a copy of the database alone is useless.
+- No endpoint returns the key. Settings shows only the last 4 characters, with Replace and Remove.
+- The server decrypts it only for the length of a request, and sends it only to `api.groq.com`.
+- Never log headers, request bodies or Groq's error text.
+- Say plainly in the guide that the key can be removed here and deleted at Groq at any time, and that Groq's free allowance belongs to the whole Groq account, so other apps using it share it.
+- Do not claim that exposure is impossible. Whoever controls the server and its secret could technically read keys. Say "encrypted, never shown again, and used only for your recordings".
+
+### 4.8 First recording
+
+1. A button that asks for the microphone, with help if the browser blocks it.
 2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them.
-3. A button that asks for the microphone, with help if the browser blocks it.
-4. Try one recording.
+3. Try one recording.
 
 ## 5. Technology
 
@@ -181,15 +256,21 @@ While recording, a small needle on the capsule follows the microphone level, so 
 | Audio | `getUserMedia` and an AudioWorklet, converted in the browser to 16 kHz mono 16-bit WAV | Small and matches Whisper's input |
 | Speech to text | Groq `whisper-large-v3` | Chosen in milestone 1 over `whisper-large-v3-turbo`: fewer Hinglish mistakes that change the meaning, for about 0.2 s more delay |
 | Writing and edits | Groq `openai/gpt-oss-20b`, strict JSON schema, low reasoning effort | Groq lists it as supporting strict output |
-| Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler`. It also hosts the site | Keeps the Groq key away from users; the free plan is enough for 20 users |
-| Usage counts | One SQLite-backed Durable Object | Exact daily counts; included in the free plan |
-| Key storage | Cloudflare Worker secret | The key is never in the page, in Git or in a file. For local work it is read from the Terminal window |
-| Letters | IndexedDB in the user's browser | No accounts or database needed |
+| Server | One Cloudflare Worker in plain JavaScript, deployed with `wrangler`. It also hosts the site | Keeps keys and sessions out of the page |
+| Accounts and keys | Cloudflare D1, a small SQL database | One place for users, sessions and encrypted keys |
+| Sign-in | Our own code on Web Crypto, and Google's OpenID Connect | No package needed. Get a security review before launch |
+| Email | Cloudflare Email Sending, for confirming addresses and resetting passwords | Needs the Workers Paid plan ($5 a month) and a domain |
+| Usage counts | One SQLite-backed Durable Object | Exact daily counts and attempt limits |
+| Server secrets | Cloudflare Worker secrets: the encryption key and Google's client secret | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
+| Letters | IndexedDB in the user's browser | Letters stay private to the device. Syncing them would mean storing people's writing on our server |
+| Front page motion | CSS scroll-driven animations, with a small script where a browser lacks them; canvas and SVG | No animation library |
 | Benchmarks | Python 3.11+, `requests` | Separate from the site |
 | Tests | Node's built-in test runner; Chrome for a full check | No test framework needed |
 | Fonts | Special Elite (Apache 2.0) for typed text, Courier Prime (OFL) for interface | Bundle both licence files |
 
-Third-party code in the page: none. The only npm package is `wrangler`, a development tool.
+Third-party code in the page: none, which also means no other company's script can ever read a key as it is pasted. "Continue with Google" is a plain link, not Google's script. The only npm package is `wrangler`, a development tool.
+
+**Why the paid plan:** on Cloudflare's free plan, emails go only to addresses you own, and a request gets 10 ms of computing. Safe password hashing took about 40 ms in a test on a Mac. Google sign-in alone would work on the free plan.
 
 ## 6. Architecture
 
@@ -210,39 +291,43 @@ Hold to talk ─► Recorder ─► WAV in memory
                                                         ▼
                                                type onto the page
 
-* through the Syahi server, which adds the Groq key
+* through the Syahi server, which adds the user's own Groq key
 ```
 
 There are two Groq requests per recording: one for speech, one for writing. Do not describe it as "one API call".
 
 ### The server
 
-A small Cloudflare Worker serves the site and sits between the page and Groq. It holds the key, the prompts, the schemas and the model names.
+A small Cloudflare Worker serves the site and sits between the page and Groq. It holds the accounts, encrypted keys, prompts, schemas and model names.
 
 | Endpoint | Page sends | Server returns |
 |---|---|---|
 | `POST /api/transcribe` | the WAV | transcript and word times |
 | `POST /api/write` | transcript | checked pieces, or the raw transcript if writing failed |
 | `POST /api/edit` | chart, transcript, and any previous command and question | operations or a question |
+| `GET /auth/google`, `GET /auth/google/done` | nothing; Google's reply | a session cookie |
+| `POST /auth/signup`, `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | success, or a message |
+| `GET /api/me` | nothing | email, whether a key is connected, its last 4 characters, today's count |
+| `PUT /api/key`, `DELETE /api/key` | the Groq key; nothing | connected or not, never the key |
+| `DELETE /api/me` | a confirmation | success |
 
-- Only these three jobs are possible. The page cannot choose a model or send its own prompt, so the server is no use to anyone wanting a free general chatbot.
-- The page creates a random device ID on the first visit and sends it with each request. It contains no personal information.
-- **Limits, stored as server settings:** 20 recordings a day per device, and 95 a day for everyone together. The total stays just under Groq's free limit of 100 requests a day per model. Count a recording at `/api/transcribe`, and cap `/api/write` and `/api/edit` together at the same totals.
-- A device ID can be faked, so the total cap is the real protection.
+- Everything under `/api/` needs a session. Only the three AI jobs reach Groq, and the page cannot choose a model or send its own prompt.
+- **Limits:** each user has their own Groq allowance. On Groq's free plan that is 100 requests a day and 10 a minute for each model, so about 100 recordings a day. Groq enforces it, so show its answer clearly and show today's count. Our own cap, stored as a server setting, is 200 recordings a day per account, to stop abuse of the server.
+- There is no shared key. The old limits of 20 per device and 95 in total, and the random device ID, go away.
 - Refuse requests that come from other websites.
 - Reject audio over 10 MB or that is not the expected WAV format, and transcripts or charts far larger than a 5-minute recording could produce.
-- Never log or store audio, transcripts, charts or results. Store only today's counts, and delete older days.
+- Never log or store audio, transcripts, charts or results. Store only accounts, encrypted keys, sessions and today's counts, and delete older days.
 - Convert any Devanagari in the transcript to Latin letters, as `bench/wer.py` does. Otherwise the writing model sometimes copies it.
 
 Decide the destination (page or flowchart) **when recording starts**, and keep it.
 
 ```text
-web/           the site, served as it is
+web/           the site, served as it is: front page, sign-in, key guide, writing page
   js/          app, recorder, server calls, paper, sounds, saving
     core/      rules that need no browser: letter, undo, flowchart layout
   fonts/       Special Elite and Courier Prime, with their licences
 server/
-  src/         Worker, Groq requests, prompts and schemas, daily limits
+  src/         Worker, accounts, key encryption, Groq requests, prompts and schemas, limits
   test/        unit tests, and one full check in Chrome
 bench/         Python scripts, commands.json, results
 ```
@@ -267,7 +352,16 @@ letter = {
 }
 ```
 
-Audio is deleted once the result lands. Only the levels are kept.
+Audio is deleted once the result lands. Only the levels are kept. Letters live in the browser, in a separate store for each account ID.
+
+On the server, in D1:
+
+```text
+users     id, email, email_confirmed_at, password_hash (or null), google_sub (or null), created_at
+sessions  token_hash, user_id, expires_at
+links     token_hash, user_id, purpose (confirm or reset), expires_at
+groq_keys user_id, encrypted_key, iv, last4, connected_at
+```
 
 ## 8. Groq contracts
 
@@ -507,11 +601,35 @@ Keep the reel's feel: one large sheet of old paper, a metal rod across it, a sma
 
 Same paper background. Centred lowercase wordmark with "YOUR LETTERS" beneath it, a plain search line, then letters grouped by month. Each row shows the title, length, last edit and a small envelope if stamped. The rod and capsule rest across the page. Empty state: "No letters yet. Hold the button and say something."
 
-### 9.4 Small screens
+### 9.4 Front page
+
+The page visitors see before signing in. It must feel like the product, not a template: the visitor scrolls, and one sheet of paper rolls through the machine and writes itself. It should say "this is for Gen Z" through its voice, pace and examples, not by stating it.
+
+| Scroll | What happens |
+|---|---|
+| 1. Opening | The capsule types a headline onto the paper. "Start writing" is visible at once |
+| 2. Talk | A messy spoken sentence full of "umm" and "matlab" drifts in; the fillers fall off and clean text stays |
+| 3. Voice ink | A sound wave runs across the page and turns into words; the loud one lands dark and heavy |
+| 4. Flowchart | A spoken Hinglish line draws itself as a flowchart, then changes when a second line is spoken |
+| 5. Lamp | The room goes dark and the beam follows the scroll across a late-night letter |
+| 6. Save | The letter folds into a phone-sized story picture |
+| 7. Yours | Three plain lines on the free Groq key, privacy and letters staying on the device, then "Start writing" |
+
+- Draft headline: "Bol do. Syahi likh degi." with "Say it messy. Get it clean." below it. Sentence case, short lines, English and Hinglish as people really text. No forced slang or walls of emoji.
+- The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never autoplay sound.
+- Reuse the real paper, capsule, voice ink and flowchart drawing code, so the page shows the real product. No invented reviews, user counts or logos.
+- Every scene works on a 360-pixel-wide phone. Move only transforms and opacity, and pause whatever is off screen. The headline appears within 2.5 s on a normal 4G phone.
+- With reduced motion, show the same scenes finished and still. The page must make sense without JavaScript.
+
+### 9.5 Sign-in and key guide
+
+Same paper, capsule and fonts, but calm: these pages are for getting something done. The key guide shows progress as five steps typed on the sheet; a finished step gets a small ink tick. On success the capsule light turns on and "Connected" is typed.
+
+### 9.6 Small screens
 
 On a phone, the hold-to-talk button sits within thumb reach and the toolbar scrolls sideways. Holding the button must not select text or open a menu.
 
-### 9.5 Accessibility
+### 9.7 Accessibility
 
 - When the system asks for reduced motion, text appears without typing, curl or sketch animations.
 - Label every control for screen readers and announce state changes. Read a flowchart as its list of connections.
@@ -526,12 +644,15 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 | Writing request fails | Use the raw transcript and show "Typed as spoken" |
 | Diagram edit fails | Leave the chart as it was; offer Retry |
 | Groq is briefly busy (HTTP 429) | Read `retry-after` and show the wait time |
-| Device's daily limit reached | "You've used today's 20 recordings. More tomorrow." |
-| Everyone's daily limit reached | "Syahi is resting for today. Try again tomorrow." |
-| Groq rejects the key (HTTP 401) | Show "Syahi is having a problem"; the server logs the error without any user content |
+| The user's Groq allowance is used up | "You've used today's free Groq allowance." Say when to try again. Typing still works |
+| No key connected | Hold to talk opens the key guide |
+| Groq rejects the key (HTTP 401) | "Groq no longer accepts your key." Keep the recording and offer the key guide |
+| Session ended | Keep the recording and the letter, ask the user to sign in, then offer Retry |
+| Google sign-in cancelled or failed | Return to the sign-in page with a short reason |
+| Confirm or reset link expired | Offer to send a new one |
 | Request takes over 20 s | Cancel it and treat it as failed |
 
-**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only daily counts per random device ID. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the page or on the server.
+**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only the account's email, a password hash if there is a password, the encrypted Groq key, sessions and daily counts. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the page or on the server.
 
 **Known traps:**
 
@@ -542,6 +663,9 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 5. Pre-render the paper texture and cache it. Generating it on each frame will stutter.
 6. Safari can delete a site's saved data after about a week without a visit. This is another reason for the backup button.
 7. On Windows, Right Alt can also send Ctrl. Do not treat that as another key being pressed.
+8. Cloudflare may refuse more than 100,000 PBKDF2 rounds in one call. Test this first; if so, chain several calls.
+9. Google shows Syahi's name and logo on its sign-in screen only after a brand check, which needs a domain and a privacy page.
+10. Losing the encryption key makes every saved Groq key unreadable, and users would have to connect again. Keep a copy in a password manager.
 
 ## 11. Milestones
 
@@ -584,19 +708,38 @@ Selection, `/api/edit`, all eight operations, checks, changed-parts animation, q
 
 **Done when:** every operation has unit tests, including invalid ones; the JavaScript version gives the same charts as `bench/commands.json`; and `Cmd+Z` restores the exact previous chart.
 
-### Milestone 6: letters
+### Milestone 6: letters and saving
 
-Home, search, bin, backup and restore, stamps, export and copy.
+Home, search, bin, backup and restore, stamps, copy, saving as picture, story, PDF and text, and clean view.
 
-**Done when:** a backup from one browser restores in another, exports match the page, and copied text pastes correctly into Notes, WhatsApp and Google Docs.
+**Done when:** a backup from one browser restores in another, saved pictures and PDFs match the page, clean view shows no controls, and copied text pastes correctly into Notes, WhatsApp and Google Docs.
 
-### Milestone 7: put it online
+### Milestone 7: accounts and Groq keys
 
-Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, demo video script and benchmark results.
+D1, Google sign-in, email and password, sessions, the key guide, encrypted keys, Settings, and moving the AI requests from the shared key to each user's own. Until then, milestones 5 and 6 keep using my key from the Terminal window.
 
-**Done when:** a friend can open the link and use it without help, account or key.
+I must set up a Google Cloud project for sign-in, choose a domain, and move Cloudflare to the paid plan for emails. Give me exact steps. Google sign-in and the key guide come first, because they need neither the domain nor the paid plan.
 
-**Before inviting the 20 users:** ask Groq whether its terms allow a free public app, since its agreement says its services are "not for consumer use". Then choose the daily limits: the free limit is about 5 recordings each per day for 20 people, so consider the paid tier with a spend limit.
+**Done when:**
+- A new user can go from sign-up to their first typed words by following only what is on the site.
+- Two accounts in one browser never see each other's letters or use each other's key.
+- A test saves a marked key, uses every endpoint, causes every kind of error, and then finds the key in no reply, page, log or browser storage, and only encrypted in the database.
+- Tests cover wrong passwords, too many attempts, used and expired links, a forged Google reply, a request from another website, a stolen database without the secret, and account deletion.
+- A security review of the sign-in and key code has no serious finding left open.
+
+### Milestone 8: front page
+
+The scroll story in 9.4, on the real drawing code.
+
+**Done when:** it holds 60 frames a second in Chrome with a 4× slowed processor, works in Safari and Firefox and on a phone, reads well with reduced motion and without JavaScript, and three people of the target age can say what Syahi does after one scroll.
+
+### Milestone 9: put it online
+
+Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, privacy page, demo video script and benchmark results.
+
+**Done when:** a friend can open the link, connect their own key and use it without my help.
+
+**Before inviting the 20 users:** ask Groq whether its terms allow this, since its agreement says its services are "not for consumer use" and each user will be agreeing to it. It does let account holders authorise third parties to use their account, and it requires them to be 18 or over.
 
 The README must include: a demo GIF at the top, the problem in two sentences, the architecture diagram, how word alignment works, measured median and 95th-percentile delay with the test setup, edit accuracy, known limits, privacy, and credit to NOTYPE.
 
@@ -604,4 +747,4 @@ The README must include: a demo GIF at the top, the problem in two sentences, th
 
 **A Mac app.** A shortcut that works from any app, pasting straight into WhatsApp or Notes, and a small status pill at the notch. It would use the same server. The earlier plan for it is in this file's Git history.
 
-**Others:** growing past 20 users, a backup AI provider, an optional own API key, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
+**Others:** growing past 20 users, a backup AI provider, letters that sync between devices, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
