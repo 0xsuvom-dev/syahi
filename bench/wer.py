@@ -1,4 +1,4 @@
-"""Word error rate that can compare Devanagari output with a Latin-letter reference."""
+"""Devanagari to Latin letters, and a word error rate that works across the two."""
 
 import re
 import unicodedata
@@ -13,6 +13,7 @@ VOWEL_SIGNS = dict(zip("ािीुूृेैोौॉॅ", "a i i u u ri e a
 NASALS = {"ं": "n", "ँ": "n", "ः": "h"}
 NUKTA = {"k": "q", "j": "z", "ph": "f", "d": "r", "dh": "rh"}
 VIRAMA, NUKTA_SIGN = "्", "़"
+DEVANAGARI_WORD = r"[\u0900-\u0963\u0966-\u097f]+"
 DIGITS = {ord("०") + n: str(n) for n in range(10)}
 
 
@@ -48,14 +49,17 @@ def romanise(word):
     return "".join(text for text, _ in sounds)
 
 
+def romanise_text(text):
+    """Convert only the Devanagari words, leaving everything else as it is."""
+    text = text.translate(DIGITS).replace("।", ".")
+    return re.sub(DEVANAGARI_WORD, lambda match: romanise(match.group()), text)
+
+
 def words(text):
     """Lowercase Latin words without punctuation or accents."""
-    text = text.lower().translate(DIGITS).replace("’", "'").replace("'", "")
-    found = re.findall(r"[\u0900-\u0963\u0966-\u097f]+|[^\W_]+", text)
+    text = romanise_text(text).lower().replace("’", "'").replace("'", "")
     result = []
-    for word in found:
-        if re.search(r"[\u0900-\u097f]", word):
-            word = romanise(word)
+    for word in re.findall(r"[^\W_]+", text):
         plain = "".join(c for c in unicodedata.normalize("NFD", word)
                         if not unicodedata.combining(c))
         if plain:

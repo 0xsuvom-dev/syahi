@@ -6,6 +6,8 @@ import time
 
 import requests
 
+from contracts import SPEECH_PROMPT
+
 BASE_URL = "https://api.groq.com/openai/v1"
 WRITER_MODEL = "openai/gpt-oss-20b"
 TIMEOUT_SECONDS = 20
@@ -64,14 +66,15 @@ class Groq:
         """Checks the key, and opens the connection so the first timing is not unfairly slow."""
         self._send("GET", "/models")
 
-    def transcribe(self, wav, model, language=None):
+    def transcribe(self, wav, model, language="en"):
         fields = {
             "model": model,
             "response_format": "verbose_json",
             "timestamp_granularities[]": "word",
             "temperature": "0",
+            "prompt": SPEECH_PROMPT,
         }
-        if language:
+        if language != "auto":
             fields["language"] = language
         return self._send("POST", "/audio/transcriptions", model=model,
                           data=fields, files={"file": ("clip.wav", wav, "audio/wav")})

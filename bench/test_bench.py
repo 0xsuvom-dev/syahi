@@ -118,6 +118,10 @@ class ErrorRate(unittest.TestCase):
                          {"words": 4, "exact": 2, "loose": 0})
         self.assertEqual(wer.errors("make a flow chart", "make a flowchart")["loose"], 0)
 
+    def test_romanise_keeps_everything_else(self):
+        self.assertEqual(wer.romanise_text("Friday को मिलते हैं, OK? हाँ। ₹५"),
+                         "Friday ko milte hain, OK? han. ₹5")
+
     def test_devanagari(self):
         self.assertEqual(wer.words("कल मिलते हैं, करना।"), ["kal", "milte", "hain", "karna"])
         self.assertEqual(wer.errors("kal meeting hai", "कल मीटिंग है")["loose"], 0)
@@ -130,6 +134,21 @@ class Pieces(unittest.TestCase):
         self.assertIsNotNone(run.pieces_problem([{**table, "rows": [["1"]]}]))
         self.assertIsNotNone(run.pieces_problem([{"type": "diagram", **chart("ab", ["ac"])}]))
         self.assertIsNotNone(chart_problem(chart("ab", ["ab", "ab"])))
+
+
+    def test_language(self):
+        said = "kal subah jaldi uthna hai yaar"
+
+        def check(text, reference=said):
+            return run.language_problem([{"type": "text", "text": text}], reference)
+
+        self.assertIsNone(check("Kal subah jaldi uthna hai, yaar."))
+        self.assertIsNone(check("Café at 7 – ok?", ""))
+        self.assertEqual(check("कल सुबह जल्दी उठना है"), "not in Latin letters")
+        self.assertEqual(check("I have to wake up early tomorrow."), "probably translated")
+        node = {"type": "diagram", "title": "", "edges": [],
+                "nodes": [{"id": "1", "label": "Form भरो", "shape": "box"}]}
+        self.assertEqual(run.language_problem([node]), "not in Latin letters")
 
 
 class Reply:
@@ -176,9 +195,10 @@ class WholeRun(unittest.TestCase):
     def test_clip_to_summary(self):
         class FakeGroq:
             def transcribe(self, wav, model, language):
-                return {"text": "kal milte hain", "words": []}, 0.5
+                return {"text": "कल milte hain", "words": []}, 0.5
 
-            def write_json(self, *args, **kwargs):
+            def write_json(self, system, user, *args, **kwargs):
+                assert user == "kal milte hain", "Devanagari must be converted before sending"
                 return {"pieces": [{"type": "text", "text": "Kal milte hain."}]}, 0.25
 
         with tempfile.TemporaryDirectory() as folder:
@@ -189,12 +209,77 @@ class WholeRun(unittest.TestCase):
                 audio.setframerate(44100)
                 audio.writeframes(struct.pack("<hh", 0, 0) * 44100)
             clip.with_suffix(".txt").write_text("um kal milte hain")
-            result = run.process(FakeGroq(), clip, ["turbo", "v3"], None, "turbo")
-        summary = run.summarise([result], ["turbo", "v3"], None, "turbo")
+            result = run.process(FakeGroq(), clip, ["turbo", "v3"], None, "v3")
+        summary = run.summarise([result], ["turbo", "v3"], None, "v3")
         self.assertAlmostEqual(result["seconds"], 1, places=1)
         self.assertEqual(summary["speech"]["v3"]["error_rate"]["Hinglish"]["exact"], 0.25)
         self.assertEqual(summary["speech_plus_writing_delay"]["median"], 0.75)
         self.assertNotIn("milte", str(summary))
+
+
+class Rewrite(unittest.TestCase):
+    def test_resume_skips_finished_clips(self):
+        clips = [{"clip": name, "speech": {"v3": {"text": name}}} for name in ("en-01", "en-02")]
+        good = {"delay": 1, "pieces": [], "problem": None, "language_problem": None}
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(run, "RESULTS", Path(folder)), mock.patch("builtins.print"):
+            run.save("raw/speech.json", clips)
+            with mock.patch.object(run, "write", side_effect=[good, GroqStop("limit")]), \
+                    self.assertRaises(GroqStop):
+                run.rewrite(None, Path(folder), "v3", None, resume=True)
+            with mock.patch.object(run, "write", return_value=good) as write:
+                run.rewrite(None, Path(folder), "v3", None, resume=True)
+        self.assertEqual([call.args[1] for call in write.call_args_list], ["en-02"])
+
+
+class SpeechOnly(unittest.TestCase):
+    def test_skips_writing(self):
+        groq = mock.Mock()
+        groq.transcribe.return_value = {"text": "कल milte hain"}, 0.5
+        with mock.patch.object(run, "to_wav", return_value=(b"", 1.0)):
+            result = run.process(groq, Path("hi-01.m4a"), ["v3"], None, None)
+        groq.write_json.assert_not_called()
+        summary = run.summarise([result], ["v3"], None, None)
+        self.assertEqual(summary["speech"]["v3"]["in_devanagari"], 1)
+        with mock.patch("builtins.print"):
+            run.print_summary(summary)
+
+
+class Resume(unittest.TestCase):
+    def test_stopped_run_keeps_old_results_and_continues(self):
+        done, allowed = [], 1
+
+        def process(groq, clip, *settings):
+            if len(done) >= allowed:
+                raise GroqStop("limit")
+            done.append(clip.stem)
+            speech = {name: {"delay": 1, "text": "x", "words": []} for name in run.MODELS}
+            return {"clip": clip.stem, "seconds": 1, "speech": speech}
+
+        with tempfile.TemporaryDirectory() as folder:
+            clips, results = Path(folder) / "clips", Path(folder) / "results"
+            clips.mkdir()
+            for name in ("en-01.m4a", "en-02.m4a"):
+                (clips / name).touch()
+            full = results / "raw" / "speech.json"
+            full.parent.mkdir(parents=True)
+            full.write_text('"old"')
+            patches = (mock.patch.object(run, "RESULTS", results),
+                       mock.patch.object(run, "PARTIAL", results / "raw" / "speech-partial.json"),
+                       mock.patch.object(run, "process", process),
+                       mock.patch.object(run, "Groq", mock.Mock()), mock.patch("builtins.print"))
+            for patch in patches:
+                patch.start()
+                self.addCleanup(patch.stop)
+            with mock.patch("sys.argv", ["run.py", str(clips)]), self.assertRaises(SystemExit):
+                run.main()
+            self.assertEqual(full.read_text(), '"old"')
+            allowed = 9
+            with mock.patch("sys.argv", ["run.py", str(clips), "--resume"]):
+                run.main()
+            self.assertEqual(done, ["en-01", "en-02"])
+            self.assertIn("en-02", full.read_text())
+            self.assertFalse(run.PARTIAL.exists())
 
 
 if __name__ == "__main__":

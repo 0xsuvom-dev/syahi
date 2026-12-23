@@ -36,11 +36,40 @@ flowcharts). Next to each, save what was really said, in Latin letters, as `en-0
 .venv/bin/python bench/run.py bench/clips             # all clips, both Whisper models
 ```
 
+If it stops at a rate limit, run it again later with `--resume` to do only the remaining clips.
+
+To test only the speech step, which has its own daily limit:
+
+```sh
+.venv/bin/python bench/run.py bench/clips --speech-only --model v3
+```
+
+To repeat only the writing step on the saved transcripts, which is quicker and uses fewer requests:
+
+```sh
+.venv/bin/python bench/run.py bench/clips --writing-only --only hi art-08
+```
+
 **Exact** error rate counts every spelling difference. **Loose** accepts words that are at least
 60% similar, and split words such as "flow chart". Use it for Hinglish, where "zaruri" and
 "zaroori" are both right.
 
 Delays are measured from this computer and leave out time spent waiting for rate limits.
+
+## Decision: `whisper-large-v3`
+
+Chosen over turbo because its Hinglish mistakes changed the meaning less often, for about 0.2 s more
+delay. The scores are in `results/speech-summary.json`, measured before the two settings below.
+
+On its own, Whisper wrote Hinglish in Devanagari, which lost the English spellings. Two settings
+fixed that on the 13 Hinglish clips, with no translation: a short Hinglish style example sent as
+`prompt`, and `language` set to `en`. `wer.romanise_text` converts any Devanagari that still appears.
+
+| 10 Hinglish clips, v3 | Exact | Loose |
+|---|---|---|
+| Automatic language, no example | 48.5% | 14.5% |
+| Automatic language, with example | 30.3% | 11.5% |
+| English, with example | 19.4% | 7.9% |
 
 ## Files
 
