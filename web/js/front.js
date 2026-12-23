@@ -264,10 +264,10 @@ async function showLive() {
     const holder = find("chart");
     holder.style.minHeight = "";
     holder.replaceChildren(drawing(CHANGED).drawing);
-    const tallest = holder.offsetHeight;
+    const after = holder.offsetHeight;
     chart = drawing(ORDER);
     holder.replaceChildren(chart.drawing);
-    holder.style.minHeight = `${tallest}px`;
+    holder.style.minHeight = `${Math.max(after, holder.offsetHeight)}px`; // so the page keeps its length when the chart changes
     for (const { box } of wave) box.querySelector(".wave")?.remove();
     const waves = wave.map(buildWave);
 

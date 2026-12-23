@@ -72,6 +72,16 @@ async function typing(name, screen) {
     assert.ok(await page.read("document.documentElement.scrollWidth <= innerWidth"), "never scrolls sideways");
   }
   assert.equal(await left(), 0, "everything has been typed at the end");
+  // Keep turning the wheel: the page has an end, and it is where it was at the start.
+  for (let i = 0; i < 40; i++) {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 150, y: 200, deltaX: 0, deltaY: 400 });
+    await wait(20);
+  }
+  await wait(500);
+  assert.equal(await furthest(), end, "the page never gets longer or shorter");
+  assert.ok(Math.abs(await page.read("scrollY") - end) <= 1);
+  assert.equal(await left(), 0);
+  assert.ok(await page.read("document.querySelector('main > footer a[href=\"/privacy\"]').getBoundingClientRect().bottom <= innerHeight"), "the footer is the last thing");
   assert.match(await page.read("document.querySelector('#chart svg').getAttribute('aria-label')"), /Reminder bhejo/);
   await scrollTo(0);
   assert.equal(await left(), waiting, "scrolling back takes it all off again");

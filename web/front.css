@@ -5,9 +5,10 @@
   --size: clamp(1.125rem, 1rem + .6vw, 1.5rem);
   --column: min(44rem, 100vw - 4.75rem);
 }
-body { overflow: hidden auto; }
+body { position: relative; height: auto; overflow: hidden auto; }
 main { position: relative; inset: auto; overflow-x: clip; }
-#tiles { position: absolute; inset: 0 0 auto; opacity: 0; transition: opacity .5s; }
+#tiles { position: absolute; inset: 0; overflow: clip; opacity: 0; transition: opacity .5s; }
+/* Clipped, or each sheet laid past the end would make the page longer, for ever. */
 #tiles.dry { opacity: 1; }
 #tiles canvas { position: absolute; top: 0; left: 0; width: 100%; height: 900px; }
 

@@ -667,6 +667,7 @@ The page visitors see before signing in. It must feel like the product, not a te
 | 7. Yours | Three plain lines on the free Groq key, privacy and letters that follow you to any device, then "Start writing" |
 
 - Draft headline: "Bol do. Syahi likh degi." with "Say it messy. Get it clean." below it. Sentence case, short lines, English and Hinglish as people really text. No forced slang or walls of emoji.
+- The page has a real end: "Chalo, bolo.", "Start writing" and the privacy link. It never gets longer or shorter while scrolling.
 - The rod, capsule and "Start writing" stay in place while the page scrolls normally. Each line is typed as it passes the rod, as in the product.
 - The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never play sound on this page.
 - Reuse the real paper, capsule, voice ink and flowchart drawing code, so the page shows the real product. No invented reviews, user counts or logos.
