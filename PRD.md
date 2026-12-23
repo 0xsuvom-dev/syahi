@@ -42,14 +42,14 @@ Two features make it different from other dictation apps:
 | Easy setup | At least 4 of 5 new testers get from the front page to their first typed words in under 5 minutes, without help. No install |
 | Keys stay private | After a user saves their Groq key, no page, reply, log or file ever contains it again |
 | Smooth front page | Scrolling stays at 60 frames a second on a mid-range phone |
-| Nothing gets lost | If any AI step fails, the raw transcript still lands on the page |
+| Nothing gets lost | If any AI step fails, the raw transcript still lands on the page. A letter written on one device is there on the next |
 | Demo-friendly | Both special features can be shown in a 30 s video |
 
 The numbers are targets to measure, not claims to publish. Publish only measured results.
 
 ### Not in this version
 
-Payments, a shared Groq key, two-factor sign-in, sign-in with Google or other services, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, offline use, sync, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
+Payments, a shared Groq key, two-factor sign-in, sign-in with Google or other services, backup AI providers, scaling past about 20 users, a Mac or phone app, pasting into other apps, opening the site without internet, collaboration, live word-by-word streaming, offline speech models, lecture mode, share links, time capsules, pressed flowers, a floating mini typewriter.
 
 ## 3. Main flows
 
@@ -59,7 +59,7 @@ Payments, a shared Groq key, two-factor sign-in, sign-in with Google or other se
 2. User holds **Right Option** (Right Alt on Windows), or presses and holds the on-screen button. The capsule light turns amber and the page shows "listening…".
 3. User talks, then releases. The page shows "writing…".
 4. Text types itself with key sounds. Titles, tables and flowcharts draw themselves in.
-5. The letter saves automatically.
+5. The letter saves automatically, first on this device and then to the account.
 
 ### B. Take the text somewhere else
 
@@ -176,7 +176,7 @@ While recording, a small needle on the capsule follows the microphone level, so 
 
 ### 4.5 Letters, stamps and sharing
 
-- Letters are saved in this browser only, even though users have accounts. Each account sees only its own letters, so two people can share a computer. Say so on Home, and offer "Download backup" and "Restore backup", because clearing browser data deletes them.
+- Letters belong to the account and sync between devices, with a copy kept on each device (4.9). Each account sees only its own letters. "Download backup" and "Restore backup" stay, because Supabase's free plan has no backups.
 - Home lists letters grouped by month, with search, create and delete. Deleted letters go to a bin for 30 days.
 - Name a letter from its first title or first few words.
 - Stamps: postmark with the date, received, wax seal, none. Draw them in code.
@@ -190,7 +190,7 @@ While recording, a small needle on the capsule follows the microphone level, so 
 | Text | a `.md` file, with tables as Markdown and flowcharts as lines like `Idea → Draft` |
 
 - Pictures and PDFs include paper texture, voice ink and stamp. Name files after the letter, such as `exam-week.png`.
-- Files are made in the browser. Nothing is uploaded.
+- Files are made in the browser, not on the server.
 - **Clean view** hides the toolbar, buttons, counter and status for a screenshot. A tap or `Esc` brings them back.
 - Copy as text, as in flow B.
 
@@ -208,7 +208,7 @@ Supabase Auth handles passwords, confirmation links and sessions. Our server cal
   - Resetting a password ends every open session.
 - **Sessions:** Supabase's tokens are kept in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Lax`, so no script in the page can read them. The server checks and renews them.
 - Use Supabase's attempt limits. Turn on its IP address forwarding, or every user would look like one visitor, our server, and share one limit. Error messages never reveal whether an email has an account.
-- **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key and sessions at once. Letters in the browser are removed only if the user also ticks that box.
+- **Settings** shows the email, the key's status, "Sign out", "Sign out everywhere" and "Delete my account". Deleting removes the account, key, sessions and synced letters at once, and the copies on this device. Offer a backup first.
 
 ### 4.7 Connect your Groq key
 
@@ -245,8 +245,27 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 ### 4.8 First recording
 
 1. A button that asks for the microphone, with help if the browser blocks it.
-2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them.
+2. One plain sentence on privacy: recordings are sent to Syahi's server and to Groq to be turned into text, and Syahi does not store them. The letters you write are saved to your account.
 3. Try one recording.
+
+### 4.9 Sync and the copy on each device
+
+The page always reads and writes the copy in the browser (IndexedDB), so letters open at once and a slow connection never slows down typing. Syncing happens behind it.
+
+- **Sending:** a changed letter is saved on the device at once, and sent about 3 seconds after typing pauses, when the page is hidden, and when the internet returns. Unsent changes are marked on the device, so closing the tab does not lose them.
+- **Receiving:** when the page opens, comes back into view or is online again, it asks for a list of letter IDs and version numbers, then fetches only the letters that changed.
+- **Two devices, one letter:** every save says which version it started from. If the server has a newer one, it refuses, and the page keeps both: the newer letter, and this device's as a copy named "… (copy)". Never merge or overwrite silently. Never replace a letter while it is being edited.
+- **Deleting:** the bin syncs too. After 30 days, or "Delete for ever", the server erases the contents but keeps the ID, so another device cannot bring the letter back.
+- **Signing out** sends what is waiting, then removes this device's copies. If something cannot be sent, say so and offer a backup or "Sign out anyway". If a session simply ends, keep the copies and send them after the same person signs in.
+- **Status:** one quiet line on Home: "Saved to your account", "Saved on this device, waiting for internet", or what went wrong.
+- Pages, scripts and fonts may use the normal browser cache. Letters, `/api/` and `/auth/` replies are sent with `Cache-Control: no-store`; the only copy of a letter on the device is the one in IndexedDB.
+- **Limits:** 500 letters per account and 256 KB per letter, checked by the server.
+
+**Keeping letters private**
+
+- The server compresses each letter and encrypts it with AES-256-GCM, tied to the user and letter IDs, as it does with Groq keys but with a separate secret. The database and the Supabase dashboard show only unreadable data.
+- Do not call this end-to-end encryption: the server can read a letter while saving or sending it. Never log one.
+- Copies on the device are not encrypted. Say in the privacy page to sign out on a shared computer.
 
 ## 5. Technology
 
@@ -262,8 +281,8 @@ Groq's docs offer apps no "Sign in with Groq", only API keys. So the guide has t
 | Encrypted keys | One table in Supabase's Postgres database | Same place as the accounts. Row Level Security on, with no access for the page |
 | Email | An email service connected to Supabase as custom SMTP | Supabase's own emails go only to the project's team, 2 an hour. A proper service needs a domain. Needed before inviting anyone; my own address works without it while building |
 | Usage counts | One SQLite-backed Durable Object | Exact daily counts and attempt limits |
-| Server secrets | Cloudflare Worker secrets: the encryption key and Supabase's secret key | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
-| Letters | IndexedDB in the user's browser | Letters stay private to the device. Syncing them would mean storing people's writing on our server |
+| Server secrets | Cloudflare Worker secrets: the encryption keys, one for Groq keys and one for letters, and Supabase's secret key | Never in the page, in Git or in a file. For local work they are read from the Terminal window |
+| Letters | Encrypted in Supabase's Postgres database, with a copy in IndexedDB in the user's browser | Follow the user to any device, and still open at once |
 | Front page motion | CSS scroll-driven animations, with a small script where a browser lacks them; canvas and SVG | No animation library |
 | Benchmarks | Python 3.11+, `requests` | Separate from the site |
 | Tests | Node's built-in test runner; Chrome for a full check | No test framework needed |
@@ -273,7 +292,8 @@ Third-party code in the page: none, which also means no other company's script c
 
 **What Supabase's free plan means for us:**
 
-- It pauses a project after a week without activity, which would stop sign-in. I restore it from the dashboard, or pay for Pro if it matters.
+- It pauses a project after a week without activity, which would stop sign-in. I restore it from the dashboard, or pay for Pro if it matters. Letters still open from the device meanwhile.
+- It includes 500 MB of database and no backups. A full letter is about 35 KB before compression, so 20 users fit easily. Show me how to export the database, and do it weekly once people use it.
 - Before each build step, check the current docs at supabase.com/docs. Use the newer publishable and secret keys; the older `anon` and `service_role` keys are being retired in early 2027.
 
 ## 6. Architecture
@@ -302,7 +322,7 @@ There are two Groq requests per recording: one for speech, one for writing. Do n
 
 ### The server
 
-A small Cloudflare Worker serves the site and sits between the page and Groq. It holds the prompts, schemas, model names and the secret that unlocks keys. Accounts and encrypted keys are in Supabase.
+A small Cloudflare Worker serves the site and sits between the page and Groq. It holds the prompts, schemas, model names and the secret that unlocks keys. Accounts, encrypted keys and encrypted letters are in Supabase.
 
 | Endpoint | Page sends | Server returns |
 |---|---|---|
@@ -312,6 +332,10 @@ A small Cloudflare Worker serves the site and sits between the page and Groq. It
 | `POST /auth/signup`, `/auth/signin`, `/auth/signout`, `/auth/confirm`, `/auth/forgot`, `/auth/reset` | email, password or link token | session cookies on success, or a message |
 | `GET /api/me` | nothing | email, whether a key is connected, its last 4 characters, today's count |
 | `PUT /api/key`, `DELETE /api/key` | the Groq key; nothing | connected or not, never the key |
+| `GET /api/letters` | nothing | each letter's ID and version, and whether it was deleted for ever |
+| `GET /api/letters/:id` | nothing | the letter and its version |
+| `PUT /api/letters/:id` | the letter and the version it started from | the new version, or a refusal if the server has a newer one |
+| `DELETE /api/letters/:id` | nothing | success, with the contents erased |
 | `DELETE /api/me` | a confirmation | success |
 
 - Everything under `/api/` needs a session. Only the three AI jobs reach Groq, and the page cannot choose a model or send its own prompt.
@@ -319,7 +343,8 @@ A small Cloudflare Worker serves the site and sits between the page and Groq. It
 - There is no shared key. The old limits of 20 per device and 95 in total, and the random device ID, go away.
 - Refuse requests that come from other websites.
 - Reject audio over 10 MB or that is not the expected WAV format, and transcripts or charts far larger than a 5-minute recording could produce.
-- Never log or store audio, transcripts, charts or results. Store only encrypted keys and today's counts besides the accounts, and delete older days.
+- Never log audio, transcripts, charts, results or letters. Never store audio, transcripts or AI results. Besides the accounts, store only encrypted keys, encrypted letters and today's counts, and delete older days.
+- The AI jobs and the letter store are separate: a letter is stored only when the page saves it. Check its shape, and take the user ID from the session, never from the page.
 - Convert any Devanagari in the transcript to Latin letters, as `bench/wer.py` does. Otherwise the writing model sometimes copies it.
 
 Decide the destination (page or flowchart) **when recording starts**, and keep it.
@@ -355,12 +380,14 @@ letter = {
 }
 ```
 
-Audio is deleted once the result lands. Only the levels are kept. Letters live in the browser, in a separate store for each account ID.
+Audio is deleted once the result lands. Only the levels are kept. On the device, letters live in a separate store for each account ID, each with the version it last received and whether it has unsent changes.
 
 In Supabase, besides its own user table:
 
 ```text
 groq_keys  user_id (deleted along with the user), encrypted_key, iv, last4, connected_at
+letters    user_id (deleted along with the user), id, version, encrypted_letter, iv, updated_at, erased
+           // primary key: user_id and id together. Titles are inside the encrypted part
 ```
 
 ## 8. Groq contracts
@@ -615,7 +642,7 @@ The page visitors see before signing in. It must feel like the product, not a te
 | 4. Flowchart | A spoken Hinglish line draws itself as a flowchart, then changes when a second line is spoken |
 | 5. Lamp | The room goes dark and the beam follows the scroll across a late-night letter |
 | 6. Save | The letter folds into a phone-sized story picture |
-| 7. Yours | Three plain lines on the free Groq key, privacy and letters staying on the device, then "Start writing" |
+| 7. Yours | Three plain lines on the free Groq key, privacy and letters that follow you to any device, then "Start writing" |
 
 - Draft headline: "Bol do. Syahi likh degi." with "Say it messy. Get it clean." below it. Sentence case, short lines, English and Hinglish as people really text. No forced slang or walls of emoji.
 - The reader's scrolling drives the motion, forwards and backwards. Never take over or slow down scrolling, and never autoplay sound.
@@ -651,9 +678,11 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 | Groq rejects the key (HTTP 401) | "Groq no longer accepts your key." Keep the recording and offer the key guide |
 | Session ended | Keep the recording and the letter, ask the user to sign in, then offer Retry |
 | Confirm or reset link expired | Offer to send a new one |
+| Letters can't sync | Keep them on the device, show it on Home, and try again by itself. Typing never stops |
+| The same letter changed on two devices | Keep both, and say so |
 | Request takes over 20 s | Cancel it and treat it as failed |
 
-**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store or log them; it keeps only daily counts. Supabase keeps the account's email, a password hash if there is a password, sessions, and the Groq key in encrypted form. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the page or on the server.
+**Privacy.** Audio and text pass through the Syahi server to Groq. The server does not store the audio or transcripts and logs none of it. Letters the user keeps are stored in encrypted form in Supabase, with a copy on each signed-in device. Supabase also keeps the account's email, a password hash if there is a password, sessions, and the Groq key in encrypted form. Say this during first run and in the README. There is no analytics. Never write dictated text to logs, in the page or on the server.
 
 **Known traps:**
 
@@ -662,11 +691,11 @@ On a phone, the hold-to-talk button sits within thumb reach and the toolbar scro
 3. A held key or button can miss its release if the page loses focus. Treat losing focus as a release.
 4. The microphone's sample rate differs between devices, and changes with AirPods. Record at its own rate, then convert.
 5. Pre-render the paper texture and cache it. Generating it on each frame will stutter.
-6. Safari can delete a site's saved data after about a week without a visit. This is another reason for the backup button.
+6. Safari can delete a site's saved data after about a week without a visit. Synced letters come back from the account; only unsent changes are at risk.
 7. On Windows, Right Alt can also send Ctrl. Do not treat that as another key being pressed.
 8. Signing out stops a session from being renewed, but its current token can work for up to an hour. Deleting an account must also delete the Groq key at once, so that token can do nothing.
 9. Supabase's secret key bypasses all its access rules. Only the Worker may have it.
-10. Losing the encryption key makes every saved Groq key unreadable, and users would have to connect again. Keep a copy in a password manager.
+10. Losing the key that encrypts Groq keys means users must connect again. Losing the one for letters makes **every synced letter unreadable for ever**, except for copies still on devices. Keep both in a password manager before anyone uses the site.
 
 ## 11. Milestones
 
@@ -711,7 +740,7 @@ Selection, `/api/edit`, all eight operations, checks, changed-parts animation, q
 
 ### Milestone 6: letters and saving
 
-Home, search, bin, backup and restore, stamps, copy, saving as picture, story, PDF and text, and clean view.
+Home, search, bin, backup and restore, stamps, copy, saving as picture, story, PDF and text, and clean view. Letters stay on this device until milestone 8, but are stored in the form that sync needs: a version and an "unsent" mark for each.
 
 **Done when:** a backup from one browser restores in another, saved pictures and PDFs match the page, clean view shows no controls, and copied text pastes correctly into Notes, WhatsApp and Google Docs.
 
@@ -728,13 +757,24 @@ I must set up a Supabase project now, and an email service with a domain before 
 - Tests cover wrong passwords, too many attempts, used and expired links, a forged session, a request from another website, a stolen database without the secret, the page's own Supabase access reading nothing, and account deletion.
 - A security review of the sign-in and key code has no serious finding left open.
 
-### Milestone 8: front page
+### Milestone 8: sync
+
+The encrypted `letters` table, its endpoints, sending and receiving in the background, copies when two devices disagree, and moving letters already on the device into the account, after asking.
+
+**Done when:**
+- A letter written in one browser appears in another signed in to the same account.
+- Tests cover writing with no internet, closing the tab before sending, the same letter changed in two places, deleting on one device while another is offline, signing out with unsent changes, and an oversized letter.
+- One account can never read, change or delete another's letters, even by guessing an ID.
+- The database holds no readable word of a marked letter, and neither does any log.
+- Typing on a full letter is as smooth as in milestone 3.
+
+### Milestone 9: front page
 
 The scroll story in 9.4, on the real drawing code.
 
 **Done when:** it holds 60 frames a second in Chrome with a 4× slowed processor, works in Safari and Firefox and on a phone, reads well with reduced motion and without JavaScript, and three people of the target age can say what Syahi does after one scroll.
 
-### Milestone 9: put it online
+### Milestone 10: put it online
 
 Deploy to Cloudflare, check it in Chrome, Safari, Firefox and on a phone, then write the README, privacy page, demo video script and benchmark results.
 
@@ -748,4 +788,4 @@ The README must include: a demo GIF at the top, the problem in two sentences, th
 
 **A Mac app.** A shortcut that works from any app, pasting straight into WhatsApp or Notes, and a small status pill at the notch. It would use the same server. The earlier plan for it is in this file's Git history.
 
-**Others:** Google sign-in through Supabase, growing past 20 users, a backup AI provider, letters that sync between devices, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
+**Others:** Google sign-in through Supabase, growing past 20 users, a backup AI provider, opening the site without internet, tap a sentence to hear it, share links that replay the typing, time-capsule letters, lecture mode, offline Whisper.
