@@ -139,7 +139,8 @@ export function letterName(letter) {
   const title = letter.blocks.find((block) => block.type === "title");
   const source = title ? title.text : letter.blocks.map(blockText).find(Boolean) ?? "";
   const words = source.split(/\s+/);
-  return words.slice(0, 6).join(" ") + (words.length > 6 ? "…" : "") || "Empty page";
+  const name = words.slice(0, 6).join(" ") + (words.length > 6 ? "…" : "") || "Empty page";
+  return letter.copy ? `${name} (copy)` : name;
 }
 
 /** What a screen reader says for a block. */

@@ -376,7 +376,7 @@ dialog p:empty { display: none; }
 .choices { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
 #account .choices { margin-left: -.625rem; }
 a.small-button { display: inline-flex; align-items: center; text-decoration: none; }
-#leaving .small-button { margin: 0 0 .5rem -.625rem; }
+:is(#leaving, #unsent) .small-button { margin: 0 0 .5rem -.625rem; }
 
 .field, dialog label.field { display: block; margin: 0 0 1.25rem; }
 .field input {

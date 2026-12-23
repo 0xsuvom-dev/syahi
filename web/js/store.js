@@ -1,4 +1,5 @@
-// Letters live in this browser only, in IndexedDB, with a separate database for each account.
+// The copy of the letters on this device, in IndexedDB, with a separate database for each account.
+// The page only ever reads and writes this copy. sync.js keeps it the same as the account.
 
 import { isBlank } from "./core/letter.js";
 
@@ -16,17 +17,31 @@ const lastOpen = () => `syahi.lastOpen.${account}`;
 export const rememberOpen = (id) => localStorage.setItem(lastOpen(), id);
 
 /**
- * Each record is { id, letter, version, unsent }. The last two are for syncing (PRD 4.9): the version
- * the account last had, 0 for never, and whether this device has changes it hasn't sent.
+ * "letters" holds { id, letter, unsent }. Other forms: { id, erased, unsent } was deleted for ever here
+ * and the account doesn't know yet; `ask` marks a letter from before syncing, which waits for a yes.
+ * "sync" holds { id, version, sending }: the version the account last had, and a letter that was sent
+ * but whose arrival was never confirmed. Only sync.js changes it, so saving a letter needs no reading first.
  */
 let database = null;
+let ready = null; // the open database itself, for a tab that is closing and can't wait
 function openDatabase() {
   database ??= (async () => {
-    const opening = indexedDB.open(`syahi-${account}`, 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore("letters", { keyPath: "id" });
+    const opening = indexedDB.open(`syahi-${account}`, 2);
+    opening.onupgradeneeded = ({ oldVersion }) => {
+      opening.result.createObjectStore("sync", { keyPath: "id" });
+      if (!oldVersion) return opening.result.createObjectStore("letters", { keyPath: "id" });
+      const cursor = opening.transaction.objectStore("letters").openCursor();
+      cursor.onsuccess = () => {
+        const at = cursor.result;
+        if (!at) return;
+        at.update({ id: at.value.id, letter: at.value.letter, unsent: true, ask: true });
+        at.continue();
+      };
+    };
     const db = await done(opening);
     db.onversionchange = () => db.close();
     await adoptOldLetters(db);
+    ready = db;
     return db;
   })();
   return database;
@@ -45,7 +60,7 @@ async function adoptOldLetters(db) {
   const records = await done(old.transaction("letters").objectStore("letters").getAll());
   const saving = db.transaction("letters", "readwrite");
   for (const record of records) { // the oldest version kept bare letters
-    saving.objectStore("letters").put(record.letter ? record : { id: record.id, letter: record, version: 0, unsent: true });
+    saving.objectStore("letters").put({ id: record.id, letter: record.letter ?? record, unsent: true, ask: true });
   }
   await new Promise((resolve, reject) => { saving.oncomplete = resolve; saving.onabort = () => reject(saving.error); });
   // Empty it as well as deleting it: a delete can fail, and then the next account would get these too.
@@ -57,25 +72,38 @@ async function adoptOldLetters(db) {
   indexedDB.deleteDatabase("syahi");
 }
 
+const finished = (transaction) => new Promise((resolve, reject) => {
+  transaction.oncomplete = () => resolve();
+  transaction.onabort = () => reject(transaction.error);
+});
+
 /** Remove every trace of this account from this browser. */
 export async function wipe() {
-  const db = await database?.catch(() => null);
-  db?.close();
+  const db = await openDatabase().catch(() => null);
   localStorage.removeItem(lastOpen());
+  if (db) { // empty it first, because a delete can fail
+    const clearing = db.transaction(["letters", "sync"], "readwrite");
+    for (const name of ["letters", "sync"]) clearing.objectStore(name).clear();
+    await finished(clearing);
+    db.close();
+  }
   await done(indexedDB.deleteDatabase(`syahi-${account}`));
 }
 
-const letters = async (mode) =>
-  (await openDatabase()).transaction("letters", mode).objectStore("letters");
+async function stores(mode) {
+  const transaction = (await openDatabase()).transaction(["letters", "sync"], mode);
+  return { transaction, letters: transaction.objectStore("letters"), sync: transaction.objectStore("sync") };
+}
 
-const versions = new Map(); // of letters already read or saved here
-async function put(store, letter) {
+let onWrite = () => {};
+/** `action` is given the IDs of letters changed here. */
+export const whenChanged = (action) => { onWrite = action; };
+
+/** Saves in one step, which even a closing tab lives to finish. */
+async function put({ letters, sync }, letter) {
   const { id } = letter;
-  // Reading first would take a second step, which a closing tab may not live to finish.
-  if (!versions.has(id)) versions.set(id, (await done(store.get(id)))?.version ?? 0);
-  const version = versions.get(id);
-  if (isBlank(letter) && !version) return done(store.delete(id));
-  return done(store.put({ id, letter, version, unsent: true }));
+  if (isBlank(letter) && !(await done(sync.get(id)))) return done(letters.delete(id));
+  return done(letters.put({ id, letter, unsent: true }));
 }
 
 /**
@@ -106,14 +134,18 @@ export function release(id) {
   claimed.delete(id);
 }
 
+/** Letters that sync.js holds for a moment. Anyone else in this tab waits. */
+const borrowed = new Map(); // id -> { until, end }
+async function claimInTurn(id) {
+  while (borrowed.has(id)) await borrowed.get(id).until;
+  return claim(id); // with nothing in between, so nobody can borrow it first
+}
+
 /** Returns the letter, "missing", or "elsewhere" if another tab has it. */
 export async function openLetter(id) {
-  if (!(await claim(id))) return "elsewhere";
-  const record = await done((await letters("readonly")).get(id));
-  if (record && !record.letter.deletedAt) {
-    versions.set(id, record.version);
-    return record.letter;
-  }
+  if (!(await claimInTurn(id))) return "elsewhere";
+  const record = await done((await stores("readonly")).letters.get(id));
+  if (record?.letter && !record.letter.deletedAt) return record.letter;
   release(id);
   return "missing";
 }
@@ -128,27 +160,97 @@ export async function openLast() {
 
 /** Every saved letter, including those in the bin. */
 export const allLetters = async () =>
-  (await done((await letters("readonly")).getAll())).map(({ letter }) => letter);
+  (await done((await stores("readonly")).letters.getAll())).filter(({ erased }) => !erased).map(({ letter }) => letter);
 
 /** Save letters at once, all or none. */
 export async function saveLetters(list) {
-  const store = await letters("readwrite");
-  await Promise.all(list.map((letter) => put(store, letter)));
+  const at = await stores("readwrite");
+  await Promise.all(list.map((letter) => put(at, letter)));
+  onWrite(list.map(({ id }) => id));
 }
 
 /** Change a letter that isn't open here. Returns false if another tab has it. */
 export async function changeLetter(id, change) {
-  if (!(await claim(id))) return false;
-  const store = await letters("readwrite");
-  const record = await done(store.get(id));
-  if (record) await put(store, change(record.letter));
+  if (!(await claimInTurn(id))) return false;
+  const at = await stores("readwrite");
+  const record = await done(at.letters.get(id));
+  if (record?.letter) await put(at, change(record.letter));
   release(id);
+  onWrite([id]);
   return true;
 }
 
+/** Delete for ever. If the account may have the letter, remember to tell it. */
 export async function eraseLetters(ids) {
-  const store = await letters("readwrite");
-  await Promise.all(ids.map((id) => done(store.delete(id))));
+  const { letters, sync } = await stores("readwrite");
+  await Promise.all(ids.map(async (id) =>
+    done(await done(sync.get(id)) ? letters.put({ id, erased: true, unsent: true }) : letters.delete(id))));
+  onWrite(ids);
+}
+
+/** What sync.js needs. */
+export const forSync = {
+  /** Run while no other tab does the same. */
+  alone: (action) => (navigator.locks ? navigator.locks.request(`syahi.sync.${account}`, action) : action()),
+  /** Hold a letter so that nobody writes it: "free" if nobody had it, "here" if it is open in this tab, or "elsewhere". */
+  async borrow(id) {
+    if (claimed.has(id)) return (await claim(id)) ? "here" : "elsewhere";
+    let end;
+    borrowed.set(id, { until: new Promise((resolve) => { end = resolve; }), end });
+    if (await claim(id)) return "free";
+    this.giveBack(id);
+    return "elsewhere";
+  },
+  release,
+  giveBack(id) {
+    release(id);
+    const { end } = borrowed.get(id);
+    borrowed.delete(id);
+    end();
+  },
+  async look(id) {
+    const { letters, sync } = await stores("readonly");
+    const [record, row] = await Promise.all([done(letters.get(id)), done(sync.get(id))]);
+    return { record, row };
+  },
+  async everything() {
+    const { letters, sync } = await stores("readonly");
+    const [records, rows] = await Promise.all([done(letters.getAll()), done(sync.getAll())]);
+    const byId = (list) => new Map(list.map((each) => [each.id, each]));
+    return { records: byId(records), rows: byId(rows) };
+  },
+  /**
+   * Read a letter and change it in one step. `change({ record, row })` returns what to store: `record`,
+   * `row`, and `extra` for one more letter. null deletes, undefined leaves it alone.
+   */
+  async settle(id, change) {
+    const { transaction, letters, sync } = await stores("readwrite");
+    const all = finished(transaction);
+    const [record, row] = await Promise.all([done(letters.get(id)), done(sync.get(id))]);
+    const next = change({ record, row }) ?? {};
+    for (const [store, value] of [[letters, next.record], [sync, next.row && { id, ...next.row }]]) {
+      if (value) store.put(value);
+      else if (value === null) store.delete(id);
+    }
+    if (next.extra) letters.put(next.extra);
+    await all;
+  },
+  /** Letters that are only on this device. */
+  async count() {
+    const list = [...(await this.everything()).records.values()].filter(({ unsent }) => unsent);
+    const asking = list.filter(({ ask }) => ask).length;
+    return { waiting: list.length - asking, asking };
+  },
+};
+
+/** The answer to "Save these letters to your account?" was yes. */
+export async function allowSync() {
+  const { transaction, letters } = await stores("readwrite");
+  const all = finished(transaction);
+  const list = (await done(letters.getAll())).filter(({ ask }) => ask);
+  for (const { id, letter } of list) letters.put({ id, letter, unsent: true });
+  await all;
+  onWrite(list.map(({ id }) => id));
 }
 
 /** Saves shortly after each change, and at once when the page is hidden or closed. */
@@ -156,24 +258,43 @@ export function createSaver(onProblem) {
   const waiting = new Map();
   let timer = null;
 
-  async function flush() {
-    clearTimeout(timer);
-    const batch = [...waiting.values()];
-    waiting.clear();
-    if (!batch.length) return;
+  async function write(batch) {
     try {
-      const store = await letters("readwrite");
+      const at = await stores("readwrite");
       await Promise.all(batch.map((letter) => {
         claim(letter.id);
-        return put(store, letter);
+        return put(at, letter);
       }));
+      onWrite(batch.map(({ id }) => id));
     } catch (error) {
       onProblem(error);
     }
   }
 
-  addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", () => document.hidden && flush());
+  /** Resolves when everything given so far is stored. */
+  let writing = Promise.resolve();
+  function flush() {
+    clearTimeout(timer);
+    const batch = [...waiting.values()];
+    waiting.clear();
+    if (batch.length) writing = Promise.all([writing, write(batch)]);
+    return writing;
+  }
+
+  /** The tab may be closing: start and finish the save without waiting for anything. */
+  function flushAtOnce() {
+    const batch = [...waiting.values()].filter((letter) => !isBlank(letter));
+    try {
+      if (batch.length && ready) {
+        const saving = ready.transaction("letters", "readwrite");
+        for (const letter of batch) saving.objectStore("letters").put({ id: letter.id, letter, unsent: true });
+        saving.commit();
+      }
+    } catch { /* the ordinary save below reports it */ }
+    flush();
+  }
+  addEventListener("pagehide", flushAtOnce);
+  document.addEventListener("visibilitychange", () => document.hidden && flushAtOnce());
 
   return {
     save(letter) {
@@ -183,5 +304,10 @@ export function createSaver(onProblem) {
       timer = setTimeout(flush, SAVE_AFTER);
     },
     flush,
+    get idle() {
+      return !waiting.size;
+    },
+    /** The letter goes on under another ID, so nothing more may be written under this one. */
+    forget: (id) => waiting.delete(id),
   };
 }

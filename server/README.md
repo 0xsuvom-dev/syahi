@@ -19,7 +19,7 @@ npm install
 4. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:8787`. Under **Redirect URLs**, add `http://localhost:8787/**`. Save.
 5. Open **Authentication > Rate Limits** and turn on **Enable IP address forwarding**.
 6. Open **Settings > API Keys**. Find the **secret key**, which starts with `sb_secret_`. If there is none, create one. Never put it in a file, a chat or a message.
-7. In Terminal, run the line below. It asks for the project's URL (`https://` + project ID + `.supabase.co`) and the secret key, then makes the secret that encrypts Groq keys. All three go into your Mac's Keychain, not into a file.
+7. In Terminal, run the line below. It asks for the project's URL (`https://` + project ID + `.supabase.co`) and the secret key, then makes two secrets, one that encrypts Groq keys and one that encrypts letters. All of it goes into your Mac's Keychain, not into a file.
 
    ```sh
    npm run setup
@@ -31,10 +31,11 @@ npm install
    npm run check:supabase
    ```
 
-9. Copy the encryption secret into your password manager. This puts it on the clipboard without showing it. If it is ever lost, everyone has to connect their Groq key again.
+9. Save both secrets in your password manager. Each line puts one on the clipboard without showing it, so paste after each. If the first is lost, everyone has to connect their Groq key again. **If the second is lost, every letter in every account is unreadable for ever.**
 
    ```sh
    security find-generic-password -s syahi-key-secret -w | pbcopy
+   security find-generic-password -s syahi-letter-secret -w | pbcopy
    ```
 
 Supabase's built-in emails go only to people on your Supabase team, so sign up with the email you use
@@ -55,6 +56,7 @@ Open <http://localhost:8787> in your browser. Press `Ctrl+C` in Terminal to stop
 npm test                 # the rules, accounts, keys, limits and failures
 npm run check:browser    # recording and typing in Chrome, with a pretend microphone, Groq and Supabase (Mac only)
 npm run check:letters    # letters, stamps, saving and backups in Chrome
+npm run check:sync       # two browsers signed in to one account
 npm run check:accounts   # a first visit from sign-up to typed words, two accounts, and a search for leaked keys
 ```
 
@@ -65,12 +67,14 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | `src/api.js` | Every address the page can ask for, and the three AI jobs: `transcribe`, `write` and `edit` |
 | `src/accounts.js` | Signing up, in and out, new passwords, connecting a key, deleting an account |
 | `src/session.js` | The sign-in cookies, and who is asking |
-| `src/keys.js` | Encrypts and decrypts Groq keys |
+| `src/keys.js` | Saves each user's Groq key, encrypted |
+| `src/letters.js` | Saves letters, compressed and encrypted, and refuses to overwrite a newer one |
+| `src/seal.js` | The encryption both of them use |
 | `src/supabase.js` | Talks to Supabase. The only file that uses its secret key |
 | `src/groq.js` | Talks to Groq with the user's key |
 | `src/contracts.js` | Prompts and schemas, kept the same as `bench/contracts.py` |
 | `src/usage.js` | Counts today's recordings. Set the limit in `wrangler.jsonc` |
-| `supabase/setup.sql` | The table of encrypted keys, which only the server can read |
+| `supabase/setup.sql` | The tables of encrypted keys and letters, which only the server can read |
 | `test/pretend.js` | A pretend Supabase and Groq for the checks |
 | `../web/js/signin.js`, `../web/js/key.js` | The sign-in page and the key guide |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
@@ -78,7 +82,8 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | `../web/js/page.js` | The letter on the paper: typing out, rolling, the capsule |
 | `../web/js/texture.js` | Paints the paper, the machine behind it and the lamp's dark room |
 | `../web/js/store.js` | Saves letters in the browser, separately for each account |
+| `../web/js/sync.js` | Keeps the browser's letters and the account's the same |
 | `../web/js/core/` | Rules that need no browser: the letter, undo, flowchart layout, sounds, voice ink |
 
 Recordings and text are never saved or logged. The server keeps only today's counts, and Supabase keeps
-the email, a password hash and the encrypted Groq key.
+the email, a password hash, the encrypted Groq key and the encrypted letters.

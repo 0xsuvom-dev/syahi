@@ -24,5 +24,7 @@ await check("New users can sign up", "Authentication, Sign In / Providers: turn 
 await check("Addresses must be confirmed", "Authentication, Sign In / Providers: turn on \"Confirm email\".", () => settings.mailer_autoconfirm === false);
 await check("The table for encrypted keys exists", "SQL Editor: run everything in server/supabase/setup.sql.",
   async () => Array.isArray(await supabase(env, "GET", "/rest/v1/groq_keys?select=user_id&limit=1")));
+await check("The table for letters exists", "SQL Editor: run everything in server/supabase/setup.sql again.",
+  async () => Array.isArray(await supabase(env, "GET", "/rest/v1/letters?select=id&limit=1")));
 console.log(fine ? "\nReady. Next: npm start" : "\nFix the lines above, then run this again.");
 process.exitCode = fine ? 0 : 1;

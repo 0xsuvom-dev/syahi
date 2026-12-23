@@ -18,7 +18,8 @@ import { createSession } from "./session.js";
 import { layOutPrint, makePicture, makeStory } from "./sheet.js";
 import { createSounds } from "./sounds.js";
 import { drawStamp, STAMP_NAMES } from "./stamps.js";
-import { allLetters, createSaver, openLast, openLetter, release, rememberOpen, useAccount, wipe } from "./store.js";
+import { allLetters, allowSync, createSaver, forSync, openLast, openLetter, release, rememberOpen, useAccount, whenChanged, wipe } from "./store.js";
+import { createSync } from "./sync.js";
 import { paintDark, paintMachine, paintPaper } from "./texture.js";
 import { WAV_RATE } from "./wav.js";
 
@@ -71,6 +72,7 @@ const page = createPage({
 const saver = createSaver(() => say("This browser isn't saving your letter. Leave private browsing, or free some space."));
 let history = null;
 let saved = null; // the letter as last handed to the saver
+let writtenAt = 0;
 let example = null; // the page a new account sees first. It is saved only if its contents are changed
 const showsExample = () => Boolean(example) && history.current.blocks === example.blocks;
 const clearExample = () => { if (showsExample()) insertLetter(L.createLetter(history.current.style)); };
@@ -118,7 +120,10 @@ function refresh() {
   find("undo").disabled = !history.canUndo;
   find("redo").disabled = !history.canRedo;
   nameTab();
-  if (letter !== saved && !showsExample()) saver.save(letter);
+  if (letter !== saved && !showsExample()) {
+    saver.save(letter);
+    writtenAt = Date.now();
+  }
   saved = letter;
 }
 
@@ -346,6 +351,95 @@ find("roll").addEventListener("click", ({ target }) => {
   if (!block || !touch) find("keys").focus({ preventScroll: true });
 });
 
+// Keeping the account and this device the same
+
+const STILL = 5_000; // milliseconds without a change before another device's version may take its place
+const sync = createSync({
+  store: forSync,
+  server,
+  open: {
+    id: () => history?.current.id,
+    flush: () => saver.flush(),
+    replace(letter, before) {
+      const { current } = history;
+      const quiet = session.state === "idle" && saver.idle && Date.now() - writtenAt > STILL && !document.querySelector("dialog[open]");
+      if (!quiet || (before && JSON.stringify(before) !== JSON.stringify(current))) return false;
+      insertLetter(letter && !letter.deletedAt ? letter : L.createLetter(current.style));
+      if (view !== "home") note(letter && !letter.deletedAt ? "Updated from another device." : "This letter was deleted on another device.");
+      return true;
+    },
+    fork(marked) {
+      const { id, ...rest } = history.current;
+      const letter = { ...rest, id: crypto.randomUUID(), ...(marked && { copy: true }) };
+      saver.forget(id);
+      history = createHistory(letter); // the page looks the same, so nothing is drawn again
+      refresh();
+      note(marked ? "This letter also changed on another device. You're writing in a copy; both are in Your letters."
+        : "This letter was deleted on another device. Yours is kept as a new one.");
+      return letter;
+    },
+  },
+  onStatus: showSync,
+  onChange() {
+    clearTimeout(homeTimer);
+    homeTimer = setTimeout(() => {
+      clearExample();
+      if (view === "home") home.refresh();
+    }, 200);
+  },
+});
+let homeTimer = 0;
+whenChanged(sync.changed);
+
+const letterCount = (count) => (count === 1 ? "1 letter" : `${count} letters`);
+const SYNC = {
+  saved: () => "Saved to your account.",
+  asking: () => "Some letters are only in this browser.",
+  waiting: ({ waiting }) => `${letterCount(waiting)} on this device, waiting to be saved to your account.`,
+  offline: () => "Saved on this device, waiting for internet.",
+  "signed-out": () => "Saved on this device. Reload this page and sign in to save to your account.",
+  "too-large": () => "One letter is too big for your account, so it is on this device only. Split it in two.",
+  "too-many": () => "Your account is full at 500 letters. New ones are on this device only. Delete some for ever to make room.",
+  unreadable: () => "One letter in your account couldn't be opened. The rest are fine.",
+  "bad-request": () => "Your account couldn't take one letter, so it is on this device only. Download a backup.",
+  "other-account": () => "Someone else signed in to Syahi in this browser. Reload this page.",
+};
+function showSync({ code, waiting, asking }) {
+  if (code === "saved" && asking) code = "asking";
+  find("kept-words").textContent = (SYNC[code] ?? (() => "Saved on this device. Your account can't be reached; Syahi will keep trying."))({ waiting });
+  find("move-letters").hidden = !asking;
+  find("move-letters").textContent = `Save ${letterCount(asking)} from this browser to your account`;
+  document.body.dataset.sync = code;
+}
+
+/** Letters from before syncing are sent only after a yes. */
+const ASKED = () => `syahi.askedSync.${me.id}`;
+async function askToMove() {
+  const { asking } = await forSync.count();
+  if (!asking || localStorage.getItem(ASKED())) return;
+  find("moving-count").textContent = asking === 1 ? "1 letter that is" : `${asking} letters that are`;
+  find("moving").returnValue = "";
+  find("moving").showModal();
+}
+async function moveLetters() {
+  await allowSync();
+  await sync.now();
+}
+find("moving").addEventListener("close", () => {
+  localStorage.setItem(ASKED(), "yes");
+  if (find("moving").returnValue === "yes") moveLetters();
+});
+on("move-letters", moveLetters);
+
+addEventListener("online", () => { if (history) sync.now(); });
+addEventListener("offline", () => { if (history) sync.report("offline"); });
+document.addEventListener("visibilitychange", async () => {
+  if (!history) return;
+  if (!document.hidden) return sync.now();
+  await saver.flush();
+  sync.send(); // the tab may be about to close
+});
+
 // Recording
 
 const needle = find("needle");
@@ -530,17 +624,42 @@ on("remove-key", async () => {
   }
 });
 
-async function leave(everywhere) {
+/** Signing out removes this device's copies, so first make sure the account has them all. */
+async function leave(everywhere, anyway = false) {
   if (session.state !== "idle") return tell("account-problem", "Finish or discard your recording first.");
+  tell("account-problem", "Signing out…");
+  tell("unsent-problem", "");
   try {
     await saver.flush();
+    const unsent = await sync.now();
+    if (unsent && !anyway) {
+      find("options").close();
+      find("unsent-count").textContent = `${letterCount(unsent)} not in your account yet`;
+      find("unsent-anyway").onclick = () => leave(everywhere, true);
+      return find("unsent").showModal();
+    }
     await server.signOut(everywhere);
-    localStorage.removeItem(ACCOUNT);
+    await forget();
     location.replace("/signin");
   } catch (error) {
     tell("account-problem", problem(error));
+    tell("unsent-problem", problem(error));
   }
 }
+async function forget() {
+  sync.stop();
+  localStorage.removeItem(ACCOUNT); // other tabs notice, and stop showing these letters
+  localStorage.removeItem(ASKED());
+  await wipe().catch(() => {});
+}
+on("unsent-stay", () => find("unsent").close());
+on("unsent-backup", async () => {
+  try {
+    tell("unsent-problem", await home.backUp());
+  } catch {
+    tell("unsent-problem", "This browser couldn't read your letters.");
+  }
+});
 on("sign-out", () => leave(false));
 on("sign-out-everywhere", () => leave(true));
 
@@ -563,8 +682,7 @@ find("leaving-form").addEventListener("submit", async (event) => {
   find("leaving-now").disabled = true;
   try {
     await server.deleteAccount(find("leaving-password").value);
-    localStorage.removeItem(ACCOUNT);
-    await wipe().catch(() => {});
+    await forget();
     location.replace("/signin?deleted");
   } catch (error) {
     tell("leaving-problem", error.code === "wrong-password" ? "That password is wrong. Nothing was deleted." : problem(error));
@@ -678,15 +796,26 @@ find("desk").addEventListener("mousedown", (event) => {
 
 // Opening
 
+const FIRST_LOOK = 4_000;
 async function openDesk() {
   let letter = null;
   try {
     letter = await openLast();
-    if (!letter && !(await allLetters()).length) example = createExample();
+    if (!letter && !(await allLetters()).length) {
+      // A new device: give the account's letters a moment to arrive.
+      await Promise.race([sync.now(), new Promise((resolve) => setTimeout(resolve, FIRST_LOOK))]);
+      const [newest] = (await allLetters()).filter(({ deletedAt }) => !deletedAt).sort((a, b) => b.updatedAt - a.updatedAt);
+      const opened = newest && await openLetter(newest.id);
+      if (opened?.id) {
+        letter = opened;
+        rememberOpen(letter.id);
+      } else if (!newest) example = createExample();
+    }
   } catch {
     say("This browser isn't saving letters. Leave private browsing to keep them.");
   }
   history = createHistory(letter ?? example ?? L.createLetter());
+  saved = letter; // opening a letter is not a change
   find("welcome").hidden = true;
   find("desk").hidden = false;
   await document.fonts.ready;
@@ -718,6 +847,8 @@ async function openDesk() {
   if (!touch) find("keys").focus({ preventScroll: true });
   if (location.hash === HOME) setView("home");
   document.body.dataset.ready = "yes";
+  sync.now();
+  askToMove().catch(() => {});
 }
 
 function welcome() {

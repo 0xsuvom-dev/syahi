@@ -34,9 +34,9 @@ const expired = make([spoken("Bahut purana kachra")], { deletedAt: Date.now() - 
 
 async function check() {
   const { world } = await startWithAccounts(PORT, groqModels);
-  const user = addUser(world, "asha@example.com");
 
   async function open(profile, seed) {
+    const user = addUser(world, `${profile}@example.com`);
     const chrome = openChrome(profile);
     const page = await openPage(chrome);
     await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
@@ -57,8 +57,14 @@ async function check() {
     await page.send("Page.navigate", { url: SITE });
     await until("the page", () => page.read("document.body?.dataset.ready === 'yes'"), 10_000);
     const click = (id) => page.read(`document.getElementById("${id}").click()`);
+    if (seed.length) { // they were written before syncing, so it asks
+      await until("the question", () => page.read("document.getElementById('moving').open"));
+      assert.match(await page.read("document.getElementById('moving-count').textContent"), /^5 letters/);
+      if (shots) writeFileSync(join(shots, "moving.png"), Buffer.from((await page.send("Page.captureScreenshot")).data, "base64"));
+      await page.read("document.querySelector('#moving [value=\"\"]').click()");
+    }
     return {
-      page, click, press: presser(page),
+      user, page, click, press: presser(page),
       status: () => page.read("document.getElementById('status').textContent"),
       rows: () => page.read("[...document.querySelectorAll('#letters .row-name')].map((n) => n.textContent)"),
       clickText: (text) => page.read(`[...document.querySelectorAll("button")].find((b) => b.checkVisibility() && b.textContent.trim().startsWith(${JSON.stringify(text)})).click()`),
@@ -85,9 +91,9 @@ async function check() {
   const { page } = one;
   whenStuck(async () => `Pages: "${await one.status()}" "${await two.status()}"\nProblems: ${JSON.stringify([page.problems, two.page.problems])}\nDownloads: ${readdirSync(downloads)}`);
   const words = () => page.read("[...document.querySelectorAll('#letter .ink')].map((n) => n.textContent).join(' ')");
-  const store = (at) => at.page.read(`(async () => { const open = indexedDB.open("syahi-${user.id}"); await new Promise((done) => { open.onsuccess = done; });
+  const store = (at) => at.page.read(`(async () => { const open = indexedDB.open("syahi-${at.user.id}"); await new Promise((done) => { open.onsuccess = done; });
     const all = open.result.transaction("letters").objectStore("letters").getAll(); await new Promise((done) => { all.onsuccess = done; });
-    open.result.close(); return all.result; })()`);
+    open.result.close(); return all.result.filter((each) => !each.erased); })()`);
 
   // The list
   assert.match(await words(), /^Exam week Kal subah/);
@@ -101,7 +107,7 @@ async function check() {
   await one.picture("home");
   const records = await store(one);
   assert.equal(records.length, 4, "a letter over 30 days in the bin is erased");
-  assert.ok(records.every((r) => r.version === 0 && r.unsent && r.letter.id === r.id));
+  assert.ok(records.every((r) => r.ask && r.unsent && r.letter.id === r.id));
   const search = (text) => page.read(`(() => { const s = document.getElementById("search"); s.value = ${JSON.stringify(text)}; s.dispatchEvent(new Event("input")); })()`);
   await search("PURANI yaar");
   assert.deepEqual(await one.rows(), ["Purani baat hai yaar"]);
@@ -293,6 +299,31 @@ async function check() {
   await two.picture("phone-home");
   assert.equal(await two.page.read("document.documentElement.scrollWidth"), 390);
   step("the list and the saving window fit a phone");
+
+  // Saving the old letters to the account, after all
+  await one.click("open-home");
+  await until("the button", () => page.read("document.getElementById('move-letters').checkVisibility()"));
+  await one.click("move-letters");
+  await until("all of them", async () => (await page.read("document.getElementById('kept-words').textContent")) === "Saved to your account.");
+  assert.equal(world.letters.filter((row) => row.user_id === one.user.id && !row.erased).length, 3);
+  step("letters from before syncing reach the account only after a yes");
+
+  // An account's letters as milestone 8 stored them
+  const early = await signInQuietly(two.page, SITE, addUser(world, "early@example.com"));
+  await two.page.read(`(async () => { const open = indexedDB.open("syahi-${early}", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("letters", { keyPath: "id" });
+    await new Promise((done) => { open.onsuccess = done; });
+    const saving = open.result.transaction("letters", "readwrite");
+    saving.objectStore("letters").put(${JSON.stringify({ id: exam.id, letter: exam, version: 0, unsent: true })});
+    await new Promise((done) => { saving.oncomplete = done; }); open.result.close();
+    localStorage.setItem("syahi.lastOpen.${early}", "${exam.id}"); })()`);
+  await two.page.send("Page.navigate", { url: SITE });
+  await until("the question", () => two.page.read("Boolean(document.getElementById('moving')?.open)"), 10_000);
+  assert.match(await two.page.read("document.getElementById('letter').innerText"), /Kal/);
+  assert.equal(world.letters.filter((row) => row.user_id === early).length, 0);
+  await two.page.read("document.querySelector('#moving [value=yes]').click()");
+  await until("it in the account", () => world.letters.some((row) => row.user_id === early));
+  step("letters from the version before are kept, and sent after a yes");
 
   // Letters from before there were accounts go to one account only, even if the browser won't delete the old copy
   await two.page.send("Page.navigate", { url: `${SITE}/icon.svg` });

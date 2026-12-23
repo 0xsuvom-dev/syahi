@@ -67,6 +67,7 @@ export function readLetter(value) {
       },
       stamp: value.stamp === null ? null : { kind: oneOf(STAMPS, value.stamp.kind), date: time(value.stamp.date) },
       blocks,
+      ...(value.copy === true && { copy: true }), // the other version, when two devices changed one letter
     };
   } catch (error) {
     if (error instanceof Wrong || error instanceof TypeError) return null;

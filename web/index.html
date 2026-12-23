@@ -18,7 +18,7 @@
     <p>Hold, talk, let go. Your words become clean text, tables and flowcharts, in English or Hinglish.</p>
     <p>Your recordings are sent to <span data-app-name>Syahi</span>'s server and to Groq to be turned
       into text. <span data-app-name>Syahi</span> does not store them.</p>
-    <p>The letters you write stay in this browser. <a href="/privacy">More on privacy</a></p>
+    <p>The letters you write are saved to your account. <a href="/privacy">More on privacy</a></p>
     <button id="allow" class="main-button" type="button">Allow the microphone</button>
     <button id="only-type" class="main-button quiet" type="button">Just type for now</button>
     <p id="welcome-status" role="alert"></p>
@@ -39,7 +39,7 @@
         <h1 id="home-title"><span id="wordmark">syahi</span> <span id="home-part">Your letters</span></h1>
         <input id="search" type="search" placeholder="Search your letters" aria-label="Search your letters" autocomplete="off">
         <div id="letters"></div>
-        <p id="kept">Letters are kept in this browser only, for your account. Clearing its data deletes them, so download a backup now and then.</p>
+        <p id="kept"><span id="kept-words" role="status"></span><br><button id="move-letters" class="small-button" type="button" hidden></button></p>
       </div>
     </section>
     <canvas id="machine" aria-hidden="true"></canvas>
@@ -130,10 +130,32 @@
       </form>
     </dialog>
 
+    <dialog id="moving" aria-labelledby="moving-title">
+      <form method="dialog">
+        <h2 id="moving-title">Save your letters to your account?</h2>
+        <p>You have <span id="moving-count"></span> only in this browser. In your account, they are encrypted and open on any device where you sign in.</p>
+        <div class="choices">
+          <button class="main-button" value="yes">Save them</button>
+          <button class="main-button quiet" value="">Not now</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="unsent" aria-labelledby="unsent-count">
+      <h2 id="unsent-count"></h2>
+      <p>Signing out removes your letters from this browser, and these would be lost. Check your internet and try again, or download a backup first.</p>
+      <button id="unsent-backup" class="small-button" type="button">Download a backup</button>
+      <p id="unsent-problem" role="alert"></p>
+      <div class="choices">
+        <button id="unsent-stay" class="main-button" type="button">Stay signed in</button>
+        <button id="unsent-anyway" class="main-button danger" type="button">Sign out anyway</button>
+      </div>
+    </dialog>
+
     <dialog id="leaving" aria-labelledby="leaving-title">
       <form id="leaving-form">
         <h2 id="leaving-title">Delete your account?</h2>
-        <p>This removes your account, your Groq key and the letters in this browser, at once and for ever.</p>
+        <p>This removes your account, your Groq key and every letter in it, at once and for ever.</p>
         <button id="leaving-backup" class="small-button" type="button">Download a backup first</button>
         <label class="field">Your password
           <input id="leaving-password" type="password" autocomplete="current-password" required></label>

@@ -256,9 +256,10 @@ The page always reads and writes the copy in the browser (IndexedDB), so letters
 
 - **Sending:** a changed letter is saved on the device at once, and sent about 3 seconds after typing pauses, when the page is hidden, and when the internet returns. Unsent changes are marked on the device, so closing the tab does not lose them.
 - **Receiving:** when the page opens, comes back into view or is online again, it asks for a list of letter IDs and version numbers, then fetches only the letters that changed.
-- **Two devices, one letter:** every save says which version it started from. If the server has a newer one, it refuses, and the page keeps both: the newer letter, and this device's as a copy named "… (copy)". Never merge or overwrite silently. Never replace a letter while it is being edited.
-- **Deleting:** the bin syncs too. After 30 days, or "Delete for ever", the server erases the contents but keeps the ID, so another device cannot bring the letter back.
-- **Signing out** (until this milestone, it leaves the letters in the browser, hidden until the same person signs in) sends what is waiting, then removes this device's copies. If something cannot be sent, say so and offer a backup or "Sign out anyway". If a session simply ends, keep the copies and send them after the same person signs in.
+- **Two devices, one letter:** every save says which version it started from. If the server has a newer one, it refuses, and the page keeps both: the newer letter, and this device's as a copy named "… (copy)". Never merge or overwrite silently. Never replace a letter while it is being edited; if it is open and also changed elsewhere, the person goes on writing in the copy. If an answer was lost, the page recognises its own letter by its contents and makes no copy.
+- **Deleting:** the bin syncs too. After 30 days, or "Delete for ever", the server erases the contents but keeps the ID, so another device cannot bring the letter back. Changes made on another device and not yet sent are kept there as a new letter.
+- **Letters from before syncing** are sent only after a yes, asked once. Home keeps a button for later.
+- **Signing out** sends what is waiting, then removes this device's copies. If something cannot be sent, say so and offer a backup or "Sign out anyway". If a session simply ends, keep the copies and send them after the same person signs in.
 - **Status:** one quiet line on Home: "Saved to your account", "Saved on this device, waiting for internet", or what went wrong.
 - Pages, scripts and fonts may use the normal browser cache. Letters, `/api/` and `/auth/` replies are sent with `Cache-Control: no-store`; the only copy of a letter on the device is the one in IndexedDB.
 - **Limits:** 500 letters per account and 256 KB per letter, checked by the server.
@@ -401,7 +402,7 @@ In Supabase, besides its own user table:
 ```text
 groq_keys  user_id (deleted along with the user), encrypted_key, iv, last4, connected_at
 letters    user_id (deleted along with the user), id, version, encrypted_letter, iv, updated_at, erased
-           // primary key: user_id and id together. Titles are inside the encrypted part
+           // primary key: user_id and id together. An erased row has no contents. Titles are inside the encrypted part
 ```
 
 ## 8. Groq contracts

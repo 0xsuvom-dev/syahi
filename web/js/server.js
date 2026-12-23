@@ -17,6 +17,7 @@ let account = null;
 export const useAccount = (id) => { account = id; };
 
 async function ask(method, path, body, signal) {
+  const content = body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body);
   const limit = AbortSignal.timeout(TIMEOUTS[path] ?? TIMEOUT);
   let response;
   let reply;
@@ -24,7 +25,9 @@ async function ask(method, path, body, signal) {
     response = await fetch(path, {
       method,
       headers: account ? { "X-Account": account } : {},
-      body: body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body),
+      body: content,
+      // Lets a letter finish on its way when the tab closes. Browsers allow this for small ones only.
+      keepalive: Boolean(globalThis.document?.hidden) && typeof content === "string" && content.length < 20_000,
       signal: signal ? AbortSignal.any([signal, limit]) : limit,
     });
     reply = await response.json();
@@ -45,6 +48,13 @@ export const transcribe = (wav, signal) => ask("POST", "/api/transcribe", wav, s
 export const write = (transcript, signal) => ask("POST", "/api/write", { transcript }, signal);
 export const edit = ({ title, nodes, edges }, transcript, previous, signal) =>
   ask("POST", "/api/edit", { chart: { title, nodes, edges }, transcript, previous }, signal);
+
+// Letters in the account
+
+export const listLetters = () => ask("GET", "/api/letters");
+export const getLetter = (id) => ask("GET", `/api/letters/${id}`);
+export const putLetter = (id, letter, version) => ask("PUT", `/api/letters/${id}`, { version, letter });
+export const eraseLetter = (id) => ask("DELETE", `/api/letters/${id}`);
 
 // The account
 

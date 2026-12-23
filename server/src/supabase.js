@@ -50,3 +50,15 @@ export async function supabase(env, method, path, { body, token, ip, prefer } = 
   }
   throw new SupabaseError(response.status, code);
 }
+
+/** A request to one of our tables. A refusal means a mistake in the setup, not a user who is signed out. */
+export async function table(env, method, query, options) {
+  try {
+    return await supabase(env, method, `/rest/v1/${query}`, options);
+  } catch (error) {
+    if (!(error instanceof SupabaseError) || !error.status || error.code === ALREADY_THERE) throw error;
+    console.error("A table refused:", query.split("?")[0], error.status, error.code);
+    throw new SupabaseError(0, error.code);
+  }
+}
+export const ALREADY_THERE = "23505"; // Postgres: a row with this key exists

@@ -15,7 +15,8 @@ export function createSupabase({ life = 3600 } = {}) {
   const users = new Map(); // email -> { id, email, password, confirmed }
   const sessions = new Map(); // session id -> { user, refresh, spent: Set }
   const rows = new Map(); // user id -> groq_keys row
-  const world = { users, sessions, rows, emails: [], ips: [], life, down: false, limited: false, emailsLeft: 99 };
+  const letters = []; // rows of the letters table
+  const world = { users, sessions, rows, letters, emails: [], ips: [], life, down: false, lettersDown: false, limited: false, emailsLeft: 99 };
 
   const base64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const access = (user, session) => `${base64({ alg: "ES256" })}.${base64({ sub: user.id, email: user.email, session_id: session,
@@ -79,6 +80,11 @@ export function createSupabase({ life = 3600 } = {}) {
       if (request.method === "DELETE") rows.delete(id);
       return new Response(null, { status: request.method === "POST" ? 201 : 204 });
     }
+    if (url.pathname === "/rest/v1/letters") {
+      if (apikey !== SECRET) return json({ code: "42501", message: "permission denied for table letters" }, 401);
+      if (world.lettersDown) return new Response("broken", { status: 500 });
+      return lettersTable(letters, request.method, url.searchParams, body);
+    }
     if (world.limited && /token|signup|recover|resend/.test(url.pathname)) return refuse(429, "over_request_rate_limit");
 
     if (route === "POST /auth/v1/signup") {
@@ -114,6 +120,7 @@ export function createSupabase({ life = 3600 } = {}) {
       if (!user) return refuse(404, "user_not_found");
       users.delete(user.email);
       rows.delete(user.id);
+      for (let i = letters.length - 1; i >= 0; i--) if (letters[i].user_id === user.id) letters.splice(i, 1);
       endAll(user);
       return json({});
     }
@@ -134,6 +141,24 @@ export function createSupabase({ life = 3600 } = {}) {
     return refuse(404, "unknown");
   };
   return world;
+}
+
+/** The few things PostgREST does that the letters need. */
+function lettersTable(letters, method, query, body) {
+  if (method === "POST") {
+    if (letters.some((row) => row.user_id === body.user_id && row.id === body.id)) return json({ code: "23505", message: "duplicate key" }, 409);
+    letters.push({ erased: false, ...body });
+    return new Response(null, { status: 201 });
+  }
+  const filters = [...query].filter(([name]) => !["select", "order", "limit", "offset"].includes(name));
+  if (!query.has("user_id")) return json({ code: "TEST", message: "a request for everybody's letters" }, 400);
+  let found = letters.filter((row) => filters.every(([name, wanted]) => String(row[name]) === wanted.replace(/^(eq|is)\./, "")));
+  if (method === "PATCH") for (const row of found) Object.assign(row, body);
+  if (query.get("order")?.startsWith("updated_at")) found.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const from = Number(query.get("offset") ?? 0);
+  found = found.slice(from, from + Math.min(1000, Number(query.get("limit") ?? 1000)));
+  const names = query.get("select")?.split(",");
+  return json(found.map((row) => (names ? Object.fromEntries(names.map((name) => [name, row[name]])) : row)));
 }
 
 /** Groq's list of models, which is how a key is tested. */

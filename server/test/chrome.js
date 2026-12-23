@@ -72,7 +72,7 @@ export async function startWithAccounts(port, groq, args = []) {
   const world = createSupabase();
   const [accounts, ai] = await Promise.all([listen(world.answer), listen(groq)]);
   closing.push(accounts, ai);
-  const env = { SUPABASE_URL: accounts.url, SUPABASE_SECRET_KEY: SECRET, KEY_SECRET: randomBytes(32).toString("base64"), GROQ_URL: ai.url };
+  const env = { SUPABASE_URL: accounts.url, SUPABASE_SECRET_KEY: SECRET, KEY_SECRET: randomBytes(32).toString("base64"), LETTER_SECRET: randomBytes(32).toString("base64"), GROQ_URL: ai.url };
   return { world, env, server: await startServer(port, args, env) };
 }
 

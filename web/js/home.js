@@ -157,6 +157,7 @@ export function createHome({ part, search, list, bin, backup, restore, file, hol
 
   return {
     backUp,
+    refresh: () => attempt(load),
     open() {
       showingBin = false;
       search.value = "";

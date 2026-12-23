@@ -1,9 +1,10 @@
-// Every address the page can ask for, and the three AI jobs. Never log audio, transcripts or results here.
+// Every address the page can ask for, and the three AI jobs. Never log audio, transcripts, letters or results here.
 
 import * as accounts from "./accounts.js";
 import { edit, GroqError, transcribe, write } from "./groq.js";
 import { readBody, readJson, Refusal } from "./http.js";
 import { decryptKey, findKey } from "./keys.js";
+import * as letters from "./letters.js";
 import { checkEdit, checkPieces, readChart } from "./pieces.js";
 import { romaniseDeep, romaniseText } from "../../web/js/core/romanise.js";
 import { whoIsAsking } from "./session.js";
@@ -23,6 +24,10 @@ const ROUTES = {
   "DELETE /api/me": accounts.deleteAccount,
   "PUT /api/key": accounts.connectKey,
   "DELETE /api/key": accounts.disconnectKey,
+  "GET /api/letters": letters.listLetters,
+  "GET /api/letters/:id": letters.getLetter,
+  "PUT /api/letters/:id": letters.putLetter,
+  "DELETE /api/letters/:id": letters.eraseLetter,
   "POST /auth/signup": accounts.signUp,
   "POST /auth/again": accounts.sendAgain,
   "POST /auth/signin": accounts.signIn,
@@ -41,11 +46,12 @@ export async function handleApi(request, env, usage) {
   };
   try {
     const url = new URL(request.url);
-    const name = `${request.method} ${url.pathname}`;
+    const id = url.pathname.match(/^\/api\/letters\/([\w-]{1,64})$/)?.[1];
+    const name = `${request.method} ${id ? "/api/letters/:id" : url.pathname}`;
     if (!Object.hasOwn(ROUTES, name)) throw new Refusal(404, "not-found");
     // Browsers send Origin with everything but a plain GET, so other websites can't act for a user.
     if (request.method !== "GET" && request.headers.get("Origin") !== url.origin) throw new Refusal(403, "bad-request");
-    return reply(await ROUTES[name]({ request, env, usage, cookies }));
+    return reply(await ROUTES[name]({ request, env, usage, cookies, id }));
   } catch (error) {
     if (error instanceof Refusal) return reply({ error: error.message, retryAfter: error.retryAfter }, error.status);
     if (error instanceof GroqError) return reply({ error: error.code, retryAfter: error.retryAfter }, 502);

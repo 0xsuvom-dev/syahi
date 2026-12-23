@@ -16,5 +16,5 @@
   "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }]
 
-  // Never written in this file: SUPABASE_URL, SUPABASE_SECRET_KEY and KEY_SECRET. See README.md.
+  // Never written in this file: SUPABASE_URL, SUPABASE_SECRET_KEY, KEY_SECRET and LETTER_SECRET. See README.md.
 }
