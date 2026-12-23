@@ -39,9 +39,9 @@ npm run check:browser   # the whole thing in Chrome, with a pretend microphone a
 
 | File | Purpose |
 |---|---|
-| `src/api.js` | Checks each request and runs the two jobs: `transcribe` and `write` |
+| `src/api.js` | Checks each request and runs the three jobs: `transcribe`, `write` and `edit` |
 | `src/groq.js` | Talks to Groq. The only file that uses the key |
-| `src/contracts.js` | Prompts and schema, kept the same as `bench/contracts.py` |
+| `src/contracts.js` | Prompts and schemas, kept the same as `bench/contracts.py` |
 | `src/usage.js` | Daily limits. Set the numbers in `wrangler.jsonc` |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
 | `../web/js/recorder.js` | The microphone |

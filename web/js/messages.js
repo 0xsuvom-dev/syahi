@@ -17,6 +17,11 @@ const MESSAGES = {
   "nothing-to-write": () => "Nothing to write.",
   "as-spoken": () => "Typed as spoken.",
   done: ({ seconds }) => `Typed in ${seconds.toFixed(1)} s.`,
+  edited: ({ seconds }) => `Changed in ${seconds.toFixed(1)} s. Undo takes it back.`,
+  asked: () => "There's a question under the flowchart. Hold and answer it.",
+  "no-change": () => "Nothing to change.",
+  "bad-edit": () => "That change doesn't fit this flowchart, so nothing was changed.",
+  "chart-gone": () => "That flowchart is no longer on the page.",
 
   "mic-blocked": () => "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
   "mic-missing": () => "No microphone found. Connect one and try again.",

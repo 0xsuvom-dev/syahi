@@ -12,14 +12,20 @@ export const LONGEST_HOLD = 5 * 60 * 1000;
  *
  * onState(state, message) is called on every change, onPieces(pieces, { words, samples }) when text is
  * ready, with the spoken words' times and the sound, for voice ink.
+ * chooseTarget() is called when recording starts. It returns null for the page, or for a flowchart
+ * { chart, previous }, where previous is the { command, question } this recording answers. The words
+ * go there whatever is selected later: onEdit(target, edit, transcript) returns a message code.
+ *
  * A message is a code that messages.js turns into a sentence.
  */
-export function createSession({ recorder, server, onState, onPieces, clock = globalThis }) {
+export function createSession({ recorder, server, onState, onPieces, onEdit, chooseTarget = () => null, clock = globalThis }) {
   let state = "idle";
   let job = 0; // goes up whenever older work should be ignored
   let heardAt = 0;
   let timer = null;
   let samples = null;
+  let target = null;
+  let heard = null; // the speech reply, kept so that Retry doesn't use up a second recording
   let request = null;
 
   function become(next, message = null) {
@@ -31,7 +37,7 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     job++;
     clock.clearTimeout(timer);
     request?.abort();
-    request = samples = null;
+    request = samples = target = heard = null;
     become("idle", message);
   }
 
@@ -39,6 +45,7 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     if (state === "reading" || state === "writing") return onState(state, { code: "still-writing" });
     if (state !== "idle") return;
     const mine = ++job;
+    target = chooseTarget();
     become("starting");
     try {
       await recorder.start();
@@ -83,18 +90,35 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     request = new AbortController();
     const { signal } = request;
     become("reading");
-    let transcript;
-    let words;
-    try {
-      ({ text: transcript, words } = await server.transcribe(encodeWav(samples), signal));
-    } catch (error) {
+    const fail = (error) => {
       if (mine === job) become("failed", { code: error.code ?? "failed", wait: error.wait });
-      return;
+    };
+    if (!heard) {
+      let reply;
+      try {
+        reply = await server.transcribe(encodeWav(samples), signal);
+      } catch (error) {
+        return fail(error);
+      }
+      if (mine !== job) return;
+      heard = reply;
     }
-    if (mine !== job) return;
+    const { text: transcript, words } = heard;
     if (!transcript) return finish({ code: "silence" });
+    const seconds = () => (clock.performance.now() - started) / 1000;
 
     become("writing");
+    if (target) {
+      let change;
+      try {
+        change = await server.edit(target.chart, transcript, target.previous, signal);
+      } catch (error) {
+        return fail(error);
+      }
+      if (mine === job) finish({ code: onEdit(target, change, transcript), seconds: seconds() });
+      return;
+    }
+
     let result;
     try {
       result = await server.write(transcript, signal);
@@ -106,17 +130,19 @@ export function createSession({ recorder, server, onState, onPieces, clock = glo
     onPieces(result.pieces, { words, samples });
     finish({
       code: result.asSpoken ? "as-spoken" : "done",
-      seconds: (clock.performance.now() - started) / 1000,
+      seconds: seconds(),
     });
   }
 
   return {
     press,
     release,
-    /** Esc, Discard, or another key pressed while holding. */
+    /** Esc, Discard, or another key pressed while holding. Returns whether there was anything to cancel. */
     cancel() {
+      if (state === "idle") return false;
       if (state === "starting" || state === "listening") stopRecording({ code: "cancelled" });
-      else if (state !== "idle") finish({ code: "cancelled" });
+      else finish({ code: "cancelled" });
+      return true;
     },
     retry() {
       return state === "failed" ? send() : undefined;

@@ -11,7 +11,7 @@ const SILENCE = new Float32Array(16_000).fill(0.001);
 const WORDS = [{ word: "hello", start: 0, end: 1 }];
 const PIECES = [{ type: "text", text: "Hello." }];
 
-let heard, now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
+let target, edits, heard, now, timer, sound, micOpen, server, states, messages, pieces, session, calls;
 
 beforeEach(() => {
   now = 0;
@@ -22,7 +22,10 @@ beforeEach(() => {
   messages = [];
   pieces = [];
   calls = [];
+  target = null;
+  edits = [];
   server = {
+    edit: async (...args) => (calls.push("edit"), edits.push(args.slice(0, 3)), { operations: ["change"], question: null }),
     transcribe: async () => (calls.push("transcribe"), { text: "hello", words: WORDS }),
     write: async () => (calls.push("write"), { pieces: PIECES, asSpoken: false }),
   };
@@ -32,7 +35,10 @@ beforeEach(() => {
       stop: async () => { micOpen = false; return sound; },
       cancel: () => { micOpen = false; },
     },
-    server: { transcribe: (...a) => server.transcribe(...a), write: (...a) => server.write(...a) },
+    server: { transcribe: (...a) => server.transcribe(...a), write: (...a) => server.write(...a),
+      edit: (...a) => server.edit(...a) },
+    chooseTarget: () => target,
+    onEdit: (...args) => { edits.push(args); return "edited"; },
     onState: (state, message) => {
       states.push(state);
       if (message) messages.push(message.code);
@@ -144,4 +150,37 @@ test("speech is told apart from silence, and WAV is written correctly", () => {
   assert.ok(!hasSpeech(new Float32Array(16_000).fill(0.5, 0, 1600)), "a 0.1 s click is not speech");
   const view = new DataView(encodeWav(new Float32Array([0, 1, -1, 2])));
   assert.deepEqual([44, 46, 48, 50].map((at) => view.getInt16(at, true)), [0, 32767, -32767, 32767]);
+});
+
+test("a recording goes where it was aimed when it started", async () => {
+  target = { chart: "chart", previous: "question" };
+  await session.press();
+  target = null; // the user clicks elsewhere while talking
+  now += 1000;
+  await session.release();
+  assert.deepEqual(edits, [["chart", "hello", "question"],
+    [{ chart: "chart", previous: "question" }, { operations: ["change"], question: null }, "hello"]]);
+  assert.deepEqual(pieces, []);
+  assert.deepEqual(messages, ["edited"]);
+  await hold();
+  assert.deepEqual(pieces, PIECES, "the next one goes to the page");
+});
+
+test("a failed edit changes nothing, and Retry doesn't listen twice", async () => {
+  target = { chart: "chart" };
+  const working = server.edit;
+  server.edit = async () => { throw Object.assign(new Error(), { code: "offline" }); };
+  await hold();
+  assert.equal(session.state, "failed");
+  assert.deepEqual([edits, pieces], [[], []]);
+  server.edit = working;
+  await session.retry();
+  assert.deepEqual(calls, ["transcribe", "edit"]);
+  assert.deepEqual(messages.at(-1), "edited");
+});
+
+test("cancel says whether there was anything to cancel", async () => {
+  assert.equal(session.cancel(), false);
+  await session.press();
+  assert.equal(session.cancel(), true);
 });

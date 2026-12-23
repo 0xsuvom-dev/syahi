@@ -27,12 +27,23 @@ export function createLetter(style = {}) {
 /** Turn the server's pieces into blocks at the end of the letter. Voice ink adds `words` to paragraphs. */
 export function addPieces(letter, pieces) {
   const blocks = pieces.map((piece) => {
+    if (piece.type === "diagram") return { id: newId(), ...withOwnIds(piece) };
     if (piece.type !== "text") return { id: newId(), ...piece };
     const words = piece.words ?? splitWords(piece.text).map((text) => ({ text }));
     return { id: newId(), type: "text", words: words.map((word) => ({ ...newWord(word.text), ...word })) };
   });
   const before = letter.blocks.filter((block) => !isEmpty(block));
   return touch(letter, [...before, ...blocks]);
+}
+
+/** Boxes get IDs made here, n1, n2 and so on, not the ones the model happened to choose. */
+function withOwnIds(chart) {
+  const ids = new Map(chart.nodes.map(({ id }, i) => [id, `n${i + 1}`]));
+  return {
+    ...chart,
+    nodes: chart.nodes.map((node) => ({ ...node, id: ids.get(node.id) })),
+    edges: chart.edges.map((edge) => ({ ...edge, from: ids.get(edge.from), to: ids.get(edge.to) })),
+  };
 }
 
 const isEmpty = (block) => block.type === "text" && block.words.every((word) => !word.text);
@@ -91,6 +102,9 @@ export function eraseLast(letter) {
 
 export const deleteBlock = (letter, id) =>
   touch(letter, letter.blocks.filter((block) => block.id !== id));
+
+export const replaceBlock = (letter, block) =>
+  touch(letter, letter.blocks.map((each) => (each.id === block.id ? block : each)));
 
 export const setStyle = (letter, change) =>
   ({ ...letter, style: { ...letter.style, ...change }, updatedAt: Date.now() });

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { applyOperations } from "../../web/js/core/chart-edit.js";
 import { layoutChart, wrapLabel } from "../../web/js/core/chart-layout.js";
 import { createHistory } from "../../web/js/core/history.js";
 import * as L from "../../web/js/core/letter.js";
@@ -145,4 +146,16 @@ test("emoji are struck and erased whole", () => {
   assert.equal(texts(L.strikeLast(smiling))[0], "hi");
   assert.equal(texts(L.eraseLast(smiling))[0], "hi");
   assert.equal(L.describeBlock(letter.blocks[0]), "hi");
+});
+
+test("branches keep their sides when a box is added to one of them", () => {
+  const chart = {
+    nodes: ["a", "b", "yes", "no"].map((id) => ({ id, label: id, shape: "box" })),
+    edges: [["a", "b"], ["b", "yes"], ["b", "no"]].map(([from, to]) => ({ from, to, label: "" })),
+  };
+  const place = (edited) => Object.fromEntries(layoutChart(edited).boxes.map(({ id, x }) => [id, x]));
+  assert.ok(place(chart).yes < place(chart).no);
+  const operation = { op: "insert_between", node: "b", to: "yes", label: "test" };
+  const after = place(applyOperations(chart, [operation]));
+  assert.ok(after.n1 < after.no && after.yes < after.no);
 });

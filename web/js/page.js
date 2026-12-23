@@ -1,6 +1,6 @@
 // The letter on the paper: draws the blocks, types new ones out, rolls the paper and moves the capsule.
 
-import { drawChart } from "./chart.js";
+import { changeChart, drawChart } from "./chart.js";
 import { describeBlock } from "./core/letter.js";
 import { seeded } from "./core/random.js";
 import { inkFor } from "./core/voice-ink.js";
@@ -10,6 +10,7 @@ const UNEVEN = 6; // how many slightly different ways a letter can sit; see .v0 
 const FASTEST_READ = 45; // letters a second when typing out a dictation
 const LONGEST_TYPING = 5; // seconds, however long the dictation is
 const TYPING_ENDS = 1100; // milliseconds after the last letter, when the paper relaxes
+const FADED = 0.18; // share of the page, at the top, where the letter has faded away
 const NEAR_EDGE = 80; // pixels left on the line when the bell rings
 
 function element(name, className, text) {
@@ -59,6 +60,7 @@ function tableView({ columns, rows }) {
 export function createPage({ roll, letter: letterNode, texture, capsule, guide, dark }, on) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const caret = element("span", "caret");
+  const note = element("p", "note");
   const tail = element("p", "tail"); // the empty line after a title, table or flowchart
   const views = new Map(); // block id -> { block, node, ink, words, spans }
   let order = [];
@@ -98,6 +100,17 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
   roll.addEventListener("scroll", rollPaper, { passive: true });
   for (const kind of ["wheel", "touchmove"]) { // the reader takes over
     roll.addEventListener(kind, () => cancelAnimationFrame(rolling), { passive: true });
+  }
+
+  /** Roll just enough to show something between the faded top and the rod. */
+  function reveal(node) {
+    const { top, bottom: end } = node.getBoundingClientRect();
+    const view = roll.getBoundingClientRect();
+    const highest = view.top + view.height * FADED;
+    const lowest = view.bottom - 10;
+    const by = end > lowest ? Math.min(end - lowest, Math.max(0, top - highest)) : Math.min(0, top - highest);
+    cancelAnimationFrame(rolling);
+    if (Math.abs(by) > 1) roll.scrollBy({ top: by, behavior: reduced.matches ? "auto" : "smooth" });
   }
 
   // Capsule
@@ -154,9 +167,9 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
       view.duration = duration;
     } else {
       if (block.title) node.append(element("p", "chart-title", block.title));
-      const { drawing, duration } = drawChart(block);
-      node.append(drawing);
-      view.duration = duration;
+      view.chart = drawChart(block);
+      node.append(view.chart.drawing);
+      view.duration = view.chart.duration;
     }
     return view;
   }
@@ -193,6 +206,15 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
     if (view.spoken) view.spoken.textContent = describeBlock(view.block);
   }
 
+  /** Redraw an edited flowchart, moving only what changed. */
+  function updateChart(view) {
+    view.change?.finish();
+    view.node.classList.remove("drawing");
+    const next = drawChart(view.block);
+    view.change = changeChart(view.chart, next, !reduced.matches);
+    view.chart = next;
+  }
+
   function draw(letter, animate) {
     const ids = new Set(letter.blocks.map((block) => block.id));
     for (const [id, view] of views) {
@@ -211,7 +233,8 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
         if (view.ink && !animate) updateWords(view);
       } else if (view.block !== block) {
         view.block = block;
-        updateWords(view);
+        if (view.chart) updateChart(view);
+        else updateWords(view);
       }
       const next = before ? before.node.nextSibling : letterNode.firstChild;
       if (view.node !== next) letterNode.insertBefore(view.node, next);
@@ -324,15 +347,28 @@ export function createPage({ roll, letter: letterNode, texture, capsule, guide, 
   }
 
   return {
-    /** Show the letter. With `animate`, new blocks are typed out. */
-    show(letter, { animate = false } = {}) {
+    /** Show the letter. With `animate`, new blocks are typed out. With `stay`, the paper doesn't roll. */
+    show(letter, { animate = false, stay = false } = {}) {
       playing?.finish();
       shown = letter;
       const fresh = draw(letter, animate && !reduced.matches);
       if (animate && !reduced.matches && fresh.length) return play(fresh);
       placeCaret();
-      feed();
+      if (!stay) feed();
+      else if (selected) {
+        const { node } = views.get(selected);
+        const fits = node.offsetHeight < roll.clientHeight * (1 - FADED);
+        reveal(fits ? node : node.querySelector(".fresh") ?? node);
+      }
       followCaret();
+    },
+    /** A pencilled question under a flowchart, or null to rub it out. */
+    setNote(id, text) {
+      note.remove();
+      note.textContent = text ?? "";
+      if (!text) return;
+      views.get(id)?.node.append(note);
+      reveal(note);
     },
     /** After a key press. Returns what happened to the line, for the sounds. */
     typed(letter) {

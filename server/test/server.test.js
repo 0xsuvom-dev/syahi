@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, test } from "node:test";
 import { handleApi } from "../src/api.js";
 import * as contracts from "../src/contracts.js";
+import { editMessage } from "../src/groq.js";
 import { checkPieces } from "../src/pieces.js";
 import { romaniseText } from "../../web/js/core/romanise.js";
 import { take } from "../src/usage.js";
@@ -210,8 +211,52 @@ test("prompts, schema and Devanagari conversion match the tested Python versions
 import json, sys
 import contracts, wer
 print(json.dumps([contracts.SPEECH_PROMPT, contracts.COMPOSE_PROMPT, contracts.COMPOSE_SCHEMA,
+  contracts.EDIT_PROMPT, contracts.EDIT_SCHEMA,
                   wer.romanise_text(sys.argv[1])]))`, words],
   { cwd: fileURLToPath(new URL("../../bench", import.meta.url)), encoding: "utf8" }));
   assert.deepEqual([contracts.SPEECH_PROMPT, contracts.COMPOSE_PROMPT, contracts.COMPOSE_SCHEMA,
+  contracts.EDIT_PROMPT, contracts.EDIT_SCHEMA,
     romaniseText(words)], python);
+});
+
+const CHART = { title: "Plan", nodes: [{ id: "n1", label: "Idea, \"big\"", shape: "ellipse" }, { id: "n2", label: "Ship", shape: "box" }],
+  edges: [{ from: "n1", to: "n2", label: "" }] };
+const OPERATION = { op: "insert_after", node: "n1", to: null, new_id: "new1", label: "टेस्टिंग", shape: "box" };
+const editReply = (answer) => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+const change = (body) => ask("edit", JSON.stringify({ chart: CHART, transcript: SAID, ...body }));
+
+test("edit sends the tested request and returns operations in Latin letters", async () => {
+  groqAnswers(editReply({ operations: [OPERATION], question: null }));
+  assert.deepEqual(await change(), { status: 200, question: null, operations: [{ ...OPERATION, label: "testing" }] });
+  const body = JSON.parse(sent[0].body);
+  assert.equal(body.messages[0].content, contracts.EDIT_PROMPT);
+  assert.deepEqual(body.response_format.json_schema, { name: "diagram_edit", strict: true, schema: contracts.EDIT_SCHEMA });
+  const python = execFileSync("python3", ["-c", `
+import json, sys
+chart = json.loads(sys.argv[1])
+print(f"Flowchart:\\n{json.dumps(chart, ensure_ascii=False)}\\n\\nSpoken command:\\n{sys.argv[2]}", end="")`,
+  JSON.stringify(CHART), SAID], { encoding: "utf8" });
+  assert.equal(body.messages[1].content, python);
+});
+
+test("an answer is sent along with the command and question it belongs to", async () => {
+  groqAnswers(editReply({ operations: [OPERATION], question: " Kaunsa? " }));
+  const reply = await change({ previous: { command: "add testing", question: "Where?" } });
+  assert.deepEqual(reply, { status: 200, operations: [], question: "Kaunsa?" }, "a question never comes with changes");
+  assert.match(JSON.parse(sent[0].body).messages[1].content, /add testing[^]*Where\?[^]*private words/);
+  assert.match(editMessage(CHART, "x"), /Spoken command:\nx$/);
+});
+
+test("a bad chart is refused before Groq, and a bad or failed edit is an error", async () => {
+  groqAnswers(editReply({ operations: [{ op: "explode" }], question: null }));
+  for (const chart of [undefined, {}, { ...CHART, nodes: [] }, { ...CHART, title: 5 }, { ...CHART, nodes: [{ ...CHART.nodes[0], label: "x".repeat(201) }], edges: [] }]) {
+    assert.equal((await change({ chart })).status, 400);
+  }
+  assert.equal((await change({ transcript: " " })).status, 400);
+  assert.equal((await change({ previous: { command: "x" } })).status, 400);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(await change(), { status: 502, error: "failed", retryAfter: null });
+  groqAnswers(groqFailure(500));
+  assert.equal((await change()).error, "failed");
+  assert.equal((await change()).error, "device-limit", "edits count with writing");
 });

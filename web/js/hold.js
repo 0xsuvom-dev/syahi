@@ -9,7 +9,8 @@ export function listenForHold(button, { press, release, cancel }) {
   addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       keyDown = false;
-      return cancel();
+      if (cancel()) event.preventDefault(); // so the same press doesn't also leave the flowchart
+      return;
     }
     if (isTalkKey(event)) {
       event.preventDefault();

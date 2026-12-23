@@ -1,7 +1,7 @@
-// The two jobs the page can ask for. Never log audio, transcripts or results here.
+// The three jobs the page can ask for. Never log audio, transcripts or results here.
 
-import { GroqError, transcribe, write } from "./groq.js";
-import { checkPieces } from "./pieces.js";
+import { edit, GroqError, transcribe, write } from "./groq.js";
+import { checkEdit, checkPieces, readChart } from "./pieces.js";
 import { romaniseDeep, romaniseText } from "../../web/js/core/romanise.js";
 import { wavSeconds } from "./wav.js";
 
@@ -23,7 +23,7 @@ const reply = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function handleApi(request, env, usage) {
-  const jobs = { "/api/transcribe": transcribeJob, "/api/write": writeJob };
+  const jobs = { "/api/transcribe": transcribeJob, "/api/write": writeJob, "/api/edit": editJob };
   try {
     const url = new URL(request.url);
     const job = jobs[url.pathname];
@@ -71,16 +71,23 @@ async function transcribeJob(request, env, count) {
   };
 }
 
-async function writeJob(request, env, count) {
+async function readJson(request) {
   const body = await readBody(request, MAX_TEXT_BYTES);
-  let transcript;
   try {
-    ({ transcript } = JSON.parse(new TextDecoder().decode(body)));
+    return JSON.parse(new TextDecoder().decode(body)) ?? {};
   } catch {
     throw new Refusal(400, "bad-request");
   }
-  if (typeof transcript !== "string" || !transcript.trim()) throw new Refusal(400, "bad-request");
-  if (transcript.length > MAX_TRANSCRIPT) throw new Refusal(413, "too-large");
+}
+
+function checkText(text) {
+  if (typeof text !== "string" || !text.trim()) throw new Refusal(400, "bad-request");
+  if (text.length > MAX_TRANSCRIPT) throw new Refusal(413, "too-large");
+}
+
+async function writeJob(request, env, count) {
+  const { transcript } = await readJson(request);
+  checkText(transcript);
   await count("writing");
 
   // Whatever goes wrong here, the user still gets their words.
@@ -95,4 +102,23 @@ async function writeJob(request, env, count) {
     if (error instanceof GroqError) return asSpoken;
     throw error;
   }
+}
+
+/** Unlike writing, a failed edit has nothing useful to fall back on, so the page offers Retry. */
+async function editJob(request, env, count) {
+  const { chart: sent, transcript, previous } = await readJson(request);
+  checkText(transcript);
+  const chart = readChart(sent);
+  if (!chart) throw new Refusal(400, "bad-request");
+  if (previous) [previous.command, previous.question].forEach(checkText);
+  await count("writing");
+
+  const answer = romaniseDeep(await edit(env, chart, romaniseText(transcript), previous));
+  const problem = checkEdit(answer);
+  if (problem) {
+    console.warn("Edit was unusable:", problem);
+    throw new GroqError("failed");
+  }
+  const question = answer.question?.trim() || null;
+  return { operations: question ? [] : answer.operations, question };
 }

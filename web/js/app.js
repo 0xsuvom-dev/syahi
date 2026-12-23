@@ -1,4 +1,5 @@
 import { APP_NAME } from "./app-info.js";
+import { applyOperations, InvalidEdit } from "./core/chart-edit.js";
 import { createHistory } from "./core/history.js";
 import * as L from "./core/letter.js";
 import { addVoiceInk } from "./core/voice-ink.js";
@@ -100,16 +101,20 @@ function refresh() {
 }
 
 function change(next, options) {
+  selectBlock(null);
   history.change(next);
   page.show(next, options);
-  selectBlock(null);
   refresh();
 }
 
+/** After undo or redo. A selected block stays selected if it is still there. */
 function travel(moved) {
   if (!moved) return;
-  selectBlock(null);
-  page.show(history.current);
+  forgetQuestion();
+  const id = page.selected;
+  const stays = history.current.blocks.some((block) => block.id === id);
+  if (!stays) selectBlock(null);
+  page.show(history.current, { stay: stays });
   refresh();
 }
 const undo = () => travel(history.undo());
@@ -139,18 +144,76 @@ function backspace() {
   quietly("key", 0.8);
 }
 
-// Selecting a block
+// Selecting a block. A selected flowchart listens for changes.
 
 const remove = find("remove");
+let asked = null; // { id, command, question } while a flowchart's question waits for an answer
+
+function forgetQuestion() {
+  if (asked) page.setNote(asked.id, null);
+  asked = null;
+}
+
+const findBlock = (id) => history.current.blocks.find((block) => block.id === id);
+const selectedChart = () => {
+  const block = findBlock(page.selected);
+  return block?.type === "diagram" ? block : null;
+};
+
 function selectBlock(id) {
   if (!id && !page.selected) return;
+  if (id !== page.selected) forgetQuestion();
   const node = page.select(id);
   remove.hidden = !node;
+  if (node) node.append(remove);
+  const chart = selectedChart();
+  find("capsule-label").textContent = chart ? "editing" : APP_NAME.toLowerCase();
+  find("talk").textContent = chart ? "Hold to change it" : "Hold to talk";
   if (!node) return;
-  node.append(remove);
-  note("");
-  const block = history.current.blocks.find((each) => each.id === id);
-  find("announce").textContent = `Selected. ${L.describeBlock(block)}. Press Delete to remove it.`;
+  note(chart ? `Hold and say a change, like "${exampleBox(chart)} ke baad testing add karo".` : "");
+  find("announce").textContent = `Selected. ${L.describeBlock(findBlock(id))}. Press Delete to remove it${
+    chart ? ", or hold to talk and say a change" : ""}.`;
+}
+
+/** A box that something can simply be added after. */
+function exampleBox({ nodes, edges }) {
+  const arrowsFrom = ({ id }) => edges.filter((edge) => edge.from === id).length;
+  return (nodes.find((box) => arrowsFrom(box) === 1) ?? nodes.find((box) => !arrowsFrom(box)) ?? nodes[0]).label;
+}
+
+function chooseTarget() {
+  const chart = selectedChart();
+  return chart && { chart, previous: asked && { command: asked.command, question: asked.question } };
+}
+
+/** Apply a spoken change as one undo step. Returns the message to show. */
+function editChart({ chart, previous }, { operations, question }, transcript) {
+  const block = findBlock(chart.id);
+  if (!block) return "chart-gone";
+  const ask = (text) => {
+    // Keep the first command, so an answer to a second question still makes sense.
+    asked = { id: block.id, command: previous ? `${previous.command} (${transcript})` : transcript, question: text };
+    if (page.selected !== block.id) selectBlock(block.id);
+    page.setNote(block.id, text);
+    find("announce").textContent = text;
+    return "asked";
+  };
+  if (question) return ask(question);
+  if (!operations.length) return "no-change";
+  let next;
+  try {
+    next = applyOperations(block, operations);
+  } catch (error) {
+    if (!(error instanceof InvalidEdit)) throw error;
+    return error.question ? ask(error.question) : "bad-edit";
+  }
+  forgetQuestion();
+  history.change(L.replaceBlock(history.current, next));
+  page.show(history.current, { stay: true });
+  refresh();
+  quietly("key", 0.6);
+  find("announce").textContent = `Changed. ${L.describeBlock(next)}`;
+  return "edited";
 }
 
 function moveSelection(step) {
@@ -161,9 +224,7 @@ function moveSelection(step) {
 
 function removeSelected() {
   if (!page.selected) return;
-  find("desk").append(remove); // out of the block before it goes
   change(L.deleteBlock(history.current, page.selected));
-  remove.hidden = true;
   note("Removed. Undo brings it back.");
   if (!touch) find("keys").focus({ preventScroll: true });
 }
@@ -196,6 +257,8 @@ const session = createSession({
     find("retry").hidden = find("discard").hidden = state !== "failed";
     find("talk").hidden = state === "failed";
   },
+  chooseTarget,
+  onEdit: editChart,
   onPieces(pieces, { words, samples }) {
     const inked = addVoiceInk(pieces, words, samples, WAV_RATE);
     change(L.addPieces(history.current, inked), { animate: true });

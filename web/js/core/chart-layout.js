@@ -28,8 +28,11 @@ function boxSize(lines, shape) {
   return { w: Math.max(88, text + 32), h: tall + 22 };
 }
 
-/** Find the arrows that go back to an earlier step, so the rest can be ranked top to bottom. */
-function findBackEdges(nodes, edges) {
+/**
+ * Follow the arrows from the top. Finds the arrows that go back to an earlier step, so the rest can
+ * be ranked, and the order boxes are reached in, so branches keep their sides when a box is added.
+ */
+function followArrows(nodes, edges) {
   const out = new Map(nodes.map((node) => [node.id, []]));
   for (const edge of edges) out.get(edge.from).push(edge);
   const back = new Set();
@@ -45,7 +48,7 @@ function findBackEdges(nodes, edges) {
   const hasIncoming = new Set(edges.map((edge) => edge.to));
   for (const node of nodes) if (!hasIncoming.has(node.id)) visit(node.id);
   for (const node of nodes) if (!seen.has(node.id)) visit(node.id);
-  return back;
+  return { back, reached: [...seen.keys()] };
 }
 
 function rankNodes(nodes, forward) {
@@ -65,7 +68,7 @@ function edgeOfShape(box, dx, side) {
 }
 
 export function layoutChart({ nodes, edges }) {
-  const back = findBackEdges(nodes, edges);
+  const { back, reached } = followArrows(nodes, edges);
   const forward = edges.filter((edge) => !back.has(edge));
   const rank = rankNodes(nodes, forward);
 
@@ -74,7 +77,7 @@ export function layoutChart({ nodes, edges }) {
     return [node.id, { id: node.id, shape: node.shape, lines, ...boxSize(lines, node.shape), x: 0, y: 0 }];
   }));
   const rows = Array.from({ length: Math.max(...rank.values()) + 1 }, () => []);
-  for (const node of nodes) rows[rank.get(node.id)].push(boxes.get(node.id));
+  for (const id of reached) rows[rank.get(id)].push(boxes.get(id));
 
   // An arrow that skips rows gets an invisible point in each, so it never crosses a box.
   const routes = new Map();

@@ -1,6 +1,6 @@
 // Requests to Groq. This is the only file that touches the key.
 
-import { COMPOSE_PROMPT, COMPOSE_SCHEMA, SPEECH_PROMPT } from "./contracts.js";
+import { COMPOSE_PROMPT, COMPOSE_SCHEMA, EDIT_PROMPT, EDIT_SCHEMA, SPEECH_PROMPT } from "./contracts.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1";
 const SPEECH_MODEL = "whisper-large-v3";
@@ -59,7 +59,8 @@ export async function transcribe(env, wav) {
   return { text: reply.text ?? "", words: reply.words ?? [] };
 }
 
-export async function write(env, transcript) {
+/** Ask the writing model for JSON in the given shape. */
+async function ask(env, { prompt, message, name, schema, longest }) {
   const reply = await send(env, "/chat/completions", {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -67,22 +68,43 @@ export async function write(env, transcript) {
       temperature: 0,
       reasoning_effort: "low",
       include_reasoning: false,
-      max_completion_tokens: 4096,
+      max_completion_tokens: longest,
       messages: [
-        { role: "system", content: COMPOSE_PROMPT },
-        { role: "user", content: transcript },
+        { role: "system", content: prompt },
+        { role: "user", content: message },
       ],
       response_format: {
         type: "json_schema",
-        json_schema: { name: "pieces", strict: true, schema: COMPOSE_SCHEMA },
+        json_schema: { name, strict: true, schema },
       },
     }),
   });
   try {
     const choice = reply.choices[0];
     if (choice.finish_reason === "length") throw new Error("cut off");
-    return JSON.parse(choice.message.content).pieces;
+    return JSON.parse(choice.message.content);
   } catch {
     throw new GroqError("failed");
   }
+}
+
+export async function write(env, transcript) {
+  const { pieces } = await ask(env, { prompt: COMPOSE_PROMPT, message: transcript,
+    name: "pieces", schema: COMPOSE_SCHEMA, longest: 4096 });
+  return pieces;
+}
+
+/** `previous` is { command, question } when the speaker is answering a question. */
+export function edit(env, chart, transcript, previous) {
+  return ask(env, { prompt: EDIT_PROMPT, message: editMessage(chart, transcript, previous),
+    name: "diagram_edit", schema: EDIT_SCHEMA, longest: 2048 });
+}
+
+/** The same text as bench/edit.py sends, because that is what the prompt was tuned with. */
+export function editMessage(chart, transcript, previous) {
+  const json = JSON.stringify(chart, null, 1).replace(/,\n */g, ", ").replace(/\n */g, "");
+  const start = `Flowchart:\n${json}\n\nSpoken command:\n`;
+  if (!previous) return start + transcript;
+  return `${start}${previous.command}\n\nYou asked:\n${previous.question}\n\nThe speaker answered:\n${transcript}\n\n`
+    + "Carry out the spoken command using this answer. If the answer is a different command, do that instead.";
 }

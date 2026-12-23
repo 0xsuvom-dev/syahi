@@ -550,6 +550,8 @@ Example. Chart: `a Idea → b Draft → c Review → d Ship`. Command: "Review k
 
 Result: `Idea → Draft → Review → Testing → Ship`.
 
+When the speaker is answering a question, the message also carries the earlier command and the question that was asked. The server keeps neither; the page sends them again.
+
 ## 9. Interface
 
 Keep the reel's feel: one large sheet of old paper, a metal rod across it, a small capsule that types, and very few controls.

@@ -31,6 +31,7 @@ async function until(what, check, limit = 5_000) {
 
 // Pretend Groq
 const heard = [];
+const asked = [];
 const PIECES = [
   { type: "title", text: "Exam <b>Week</b>" },
   { type: "text", text: "Kal milte hain." },
@@ -52,6 +53,12 @@ const groq = createServer(async (request, response) => {
     const size = body.readUInt32LE(start + 40) + 44;
     heard.push(Buffer.from(body.subarray(start, start + size)));
     reply = { text: SAID, words: SAID.split(" ").map((word, i) => ({ word, start: i * 0.3, end: (i + 1) * 0.3 })) };
+  } else if (body.includes("Flowchart:")) {
+    const message = JSON.parse(body).messages[1].content;
+    asked.push(message);
+    const add = { op: "insert_between", node: "n2", to: "n3", new_id: "new1", label: "Testing karo", shape: "box" };
+    const answer = asked.length === 1 ? { operations: [], question: "Kis box se pehle?" } : { operations: [add], question: null };
+    reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
   } else {
     reply = { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ pieces: PIECES }) } }] };
   }
@@ -94,7 +101,7 @@ async function connect(url) {
 async function check() {
   await new Promise((resolve) => groq.listen(0, "127.0.0.1", resolve));
   const server = run("npx", ["wrangler", "dev", "--port", String(PORT), "--persist-to", join(folder, "state"),
-    "--var", "DEVICE_LIMIT:4"], {
+    "--var", "DEVICE_LIMIT:6"], {
     env: { ...process.env, CLOUDFLARE_INCLUDE_PROCESS_ENV: "true", GROQ_API_KEY: KEY,
       GROQ_URL: `http://127.0.0.1:${groq.address().port}` },
   });
@@ -170,7 +177,7 @@ async function check() {
   await until("text", async () => (await status()).startsWith("Typed in"));
   assert.equal(await page.read("document.getElementById('needle').style.transform"), "rotate(-55deg)");
   await wait(500);
-  assert.ok(await page.read("Boolean(document.querySelector('.unstruck'))"), "the text should type itself out");
+  await until("the text to be typing itself out", () => page.read("Boolean(document.querySelector('.unstruck'))"), 1_000);
   await picture("typing");
   await typedOut();
   assert.match(await letter(), /EXAM <B>WEEK<\/B>\s+Kal milte hain\.\s+DAY\s+SUBJECT\s+Monday\s+Biology\s+Flowchart\. Order aaya goes to Payment hua kya\?\. Payment hua kya\? goes to Khana pack karo if yes\./);
@@ -213,6 +220,61 @@ async function check() {
   await until("text from the button", async () => (await status()).startsWith("Typed in"));
   step("the on-screen button works");
 
+  // Talk to the diagram
+  await typedOut();
+  await wait(300);
+  const charts = () => page.read("[...document.querySelectorAll('.diagram svg')].map((n) => n.getAttribute('aria-label'))");
+  const text = (id) => page.read(`document.getElementById("${id}").textContent`);
+  const chartsBefore = await charts();
+  const clickChart = async () => {
+    const at = await page.read(`(() => { const b = [...document.querySelectorAll(".diagram .box")].at(-1).getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+  };
+  await clickChart();
+  assert.equal(await text("capsule-label"), "editing");
+  assert.match(await status(), /^Hold and say a change, like "\S.* ke baad testing add karo"\.$/);
+  await holdKey();
+  await until("the question", async () => (await status()).startsWith("There's a question"));
+  assert.equal(await page.read("document.querySelector('.diagram.selected .note').textContent"), "Kis box se pehle?");
+  assert.deepEqual(await charts(), chartsBefore, "a question changes nothing");
+  const seen = (selector) => page.read(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= document.getElementById("roll").getBoundingClientRect().bottom; })()`);
+  await until("the question to be in view", () => seen(".note"));
+  await wait(300);
+  await picture("question");
+  await holdKey();
+  await until("the change", async () => (await status()).startsWith("Changed in"));
+  assert.match(asked[1], /You asked:\nKis box se pehle\?/);
+  assert.equal(await page.read("document.querySelectorAll('.fresh.box').length"), 1, "only the new box is sketched");
+  assert.equal(await page.read("document.querySelectorAll('.fresh.arrow').length"), 2);
+  await wait(120);
+  await picture("changing");
+  await wait(1500);
+  await picture("changed");
+  assert.ok(await seen(".fresh.box"), "the new box is out of view");
+  const after = await charts();
+  assert.equal(after.length, chartsBefore.length);
+  assert.deepEqual(after.slice(0, -1), chartsBefore.slice(0, -1), "only the selected flowchart changes");
+  assert.match(after.at(-1), /Payment hua kya\? goes to Testing karo if yes\..*Testing karo goes to Khana pack karo/);
+  assert.equal(await page.read("document.querySelector('.note')"), null);
+  await press("z", "KeyZ", 4);
+  assert.deepEqual(await charts(), chartsBefore);
+  assert.equal(await text("capsule-label"), "editing", "still selected after undo");
+  await press("z", "KeyZ", 4 + 8);
+  assert.deepEqual(await charts(), after);
+  await key("rawKeyDown", "AltRight");
+  await until("listening", async () => (await state()) === "listening");
+  await press("Escape");
+  assert.equal(await status(), "Cancelled.");
+  assert.equal(await text("capsule-label"), "editing", "Esc first cancels only the recording");
+  await key("keyUp", "AltRight");
+  await press("Escape");
+  assert.equal(await text("capsule-label"), "syahi");
+  await wait(600);
+  assert.equal(await page.read("document.querySelectorAll('.gone').length"), 0);
+  step("talk to the diagram: question, answer, change, undo and redo, Esc");
+
   await holdKey();
   await until("text", async () => (await status()).startsWith("Typed in"));
   await typedOut();
@@ -222,7 +284,7 @@ async function check() {
   assert.ok(gap > 0 && gap < 120, `the last block is ${gap}px above the rod`);
   await holdKey();
   await until("the limit message", async () => (await status()).startsWith("You've used today's recordings"));
-  assert.equal(heard.length, 4);
+  assert.equal(heard.length, 6);
   step("the daily limit is counted by the real storage and explained");
 
   // Typing by hand

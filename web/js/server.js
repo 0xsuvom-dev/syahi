@@ -1,6 +1,6 @@
 // Requests to Syahi's own server. No key is needed or known here.
 
-const TIMEOUTS = { transcribe: 60_000, write: 25_000 }; // uploading 5 minutes of sound can be slow
+const TIMEOUTS = { transcribe: 60_000, write: 25_000, edit: 25_000 }; // uploading 5 minutes of sound can be slow
 
 export class ServerError extends Error {
   constructor(code, wait) {
@@ -44,3 +44,7 @@ async function post(job, body, signal) {
 
 export const transcribe = (wav, signal) => post("transcribe", wav, signal);
 export const write = (transcript, signal) => post("write", JSON.stringify({ transcript }), signal);
+
+export function edit({ title, nodes, edges }, transcript, previous, signal) {
+  return post("edit", JSON.stringify({ chart: { title, nodes, edges }, transcript, previous }), signal);
+}

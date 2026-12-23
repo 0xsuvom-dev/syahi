@@ -148,9 +148,19 @@ th + th, td + td { border-left: 1px solid color-mix(in srgb, var(--ink) 30%, tra
 .drawing text { animation: appear .16s linear var(--wait) backwards; }
 .drawing :is(th, td)::after { animation: rule .3s ease-out var(--wait) backwards; }
 .drawing :is(th, td) span { animation: appear .16s linear calc(var(--wait) + .16s) backwards; }
+.fresh path { animation: sketch .32s ease-in-out var(--wait) backwards; }
+.fresh text { animation: appear .16s linear var(--wait) backwards; }
+.gone { animation: fade .25s forwards; }
+@keyframes fade { to { opacity: 0; } }
 @keyframes sketch { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: .85; } }
 @keyframes appear { from { opacity: 0; } }
 @keyframes rule { from { transform: scaleX(0); } }
+
+.note { /* a question, pencilled under a flowchart */
+  max-width: 30rem; margin: .4em auto 0 !important; text-align: center; font-size: .9em;
+  color: color-mix(in srgb, var(--accent) 92%, transparent);
+}
+[data-paper] .note { transform: rotate(-.6deg); }
 
 .selected::before { /* a pencil line round the block */
   content: ""; position: absolute; inset: -.2em -.6em; pointer-events: none;
