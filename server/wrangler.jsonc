@@ -11,7 +11,8 @@
   "assets": { "directory": "../web", "run_worker_first": ["/api/*"] },
 
   // Recordings per day (PRD section 6). Groq's free limit is 100 a day for everyone together.
-  "vars": { "DEVICE_LIMIT": 20, "TOTAL_LIMIT": 95 },
+  // One device may use it all while only I am testing; milestone 8 replaces both limits.
+  "vars": { "DEVICE_LIMIT": 95, "TOTAL_LIMIT": 95 },
 
   "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "Usage" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }]
