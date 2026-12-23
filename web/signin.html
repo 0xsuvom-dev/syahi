@@ -7,11 +7,13 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/pages.css">
+  <link rel="stylesheet" href="/show.css">
   <script type="module" src="/js/signin.js"></script>
 </head>
 <body>
   <canvas id="texture" aria-hidden="true"></canvas>
   <main id="page">
+    <div id="panel">
     <div class="typed">
       <p class="wordmark">syahi</p>
       <h1 id="title" tabindex="-1">Sign in</h1>
@@ -32,8 +34,87 @@
       <a id="onward" class="main-button" href="/signin" hidden>Sign in</a>
       <p id="links"></p>
       <p id="adults">You must be 18 or over to use Syahi, because Groq requires it. <a href="/privacy">Privacy</a></p>
+      <p id="more" hidden>Not sure yet? Scroll.</p>
+    </div>
+    </div>
+
+    <!-- Only beside "Make an account". show.js moves it with the scroll; without that, every scene is finished. -->
+    <div id="pitch" hidden>
+      <section class="act" id="act-talk">
+        <div class="stage">
+          <div class="thing" aria-hidden="true">
+            <div class="dial"><i class="hand"></i><i class="hub"></i></div>
+            <i class="ring"></i><i class="ring"></i><i class="ring"></i>
+            <div class="bezel"><i class="glow"></i><div class="cap">bolo</div></div>
+          </div>
+          <h2>Thumbs ko chhutti do.</h2>
+          <p>Hold the button and talk. Syahi does the typing.</p>
+        </div>
+      </section>
+      <section class="act" id="act-type">
+        <div class="stage">
+          <div class="thing" aria-hidden="true">
+            <div class="slip"><span>N</span><span>O</span><span>T</span><span>E</span><span>S</span></div>
+            <div class="basket"></div>
+            <div class="segment"></div>
+          </div>
+          <h2>Bakbak in. Notes out.</h2>
+          <p>Half sentences, Hinglish, umms and all. It lands clean.</p>
+        </div>
+      </section>
+      <section class="act" id="act-ink">
+        <div class="stage">
+          <div class="flood"></div>
+          <div class="thing" aria-hidden="true">
+            <div class="blot"></div>
+            <i class="drop"></i>
+            <div class="bottle"><i class="cork"></i><i class="neck"></i><i class="glass"><i class="level"></i><b>syahi</b></i></div>
+          </div>
+          <h2>Bolo LOUD. Ink sunti hai.</h2>
+          <p>Say a word louder and it prints darker.</p>
+        </div>
+      </section>
+      <section class="act" id="act-cards">
+        <div class="stage">
+          <div class="thing" aria-hidden="true">
+            <i class="thread one"></i><i class="thread two"></i><i class="thread three"></i>
+            <div class="card first"><i class="pin"></i>Order aaya</div>
+            <div class="card second"><i class="pin"></i>Paid?</div>
+            <div class="card third"><i class="pin"></i>Pack karo</div>
+            <div class="card new"><i class="pin"></i>Reminder bhejo</div>
+          </div>
+          <h2>Plan badla? Bas bol do.</h2>
+          <p>Talk to a flowchart and it redraws itself.</p>
+        </div>
+      </section>
+      <section class="act" id="act-key">
+        <div class="stage">
+          <div class="thing" aria-hidden="true">
+            <i class="shackle"></i>
+            <div class="brass-key"><i class="bow"></i><i class="shaft"></i><i class="bit"></i></div>
+            <div class="lock"><i class="rivet"></i><i class="rivet"></i><i class="rivet"></i><i class="rivet"></i><b>1 key</b></div>
+          </div>
+          <h2>Ek free key. Sab khul gaya.</h2>
+          <p>You bring your own free Groq key. The guide shows every step.</p>
+        </div>
+      </section>
+      <section class="act" id="act-seal">
+        <div class="stage">
+          <div class="thing" aria-hidden="true">
+            <div class="envelope"><i class="back"></i><div class="note-in">Dear future me,<br>sab likh diya.</div><i class="pocket"></i><i class="lid"></i><div class="wax"></div></div>
+            <div class="stamper"><i class="knob"></i><i class="stem"></i><i class="foot"></i></div>
+          </div>
+          <h2>Dil ki baat. Sealed.</h2>
+          <p>Letters are encrypted before they're stored, and open on any device you sign in on.</p>
+        </div>
+      </section>
+      <div id="last-line">
+        <h2>Itna scroll kiya. Ab bolo bhi.</h2>
+        <button id="to-form" class="main-button" type="button">Make my account</button>
+      </div>
     </div>
   </main>
+  <button id="back-to-form" class="main-button" type="button" hidden>Make my account</button>
   <noscript>Syahi needs JavaScript.</noscript>
 </body>
 </html>

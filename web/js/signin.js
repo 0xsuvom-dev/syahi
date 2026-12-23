@@ -80,8 +80,18 @@ function say(text, fine = false) {
   find("problem").classList.toggle("fine", fine);
 }
 
+/** The show that explains Syahi, beside "Make an account" only. The form works before it has arrived. */
+function sell(wanted) {
+  if (wanted === document.body.classList.contains("selling")) return;
+  document.body.classList.toggle("selling", wanted);
+  for (const id of ["pitch", "more"]) find(id).hidden = !wanted;
+  if (!wanted) scrollTo(0, 0);
+  import("./show.js").then(({ startShow, stopShow }) => (document.body.classList.contains("selling") ? startShow() : stopShow()), () => {});
+}
+
 function show(name) {
   screen = name;
+  sell(name === "new");
   const { title, go, fields, links, intro = "", newPassword = false, onward = false } = SCREENS[name];
   document.title = `${title} - Syahi`;
   find("title").textContent = title;

@@ -24,9 +24,9 @@ async function visitor(profile) {
   const size = (screen) => page.send("Emulation.setDeviceMetricsOverride", screen);
   const motion = (value) => page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
   const ready = () => until("the front page", () => page.read("document.body?.dataset.ready === 'yes'"), 15_000);
-  const open = async () => {
+  const open = async (path = "") => {
     await page.send("Page.navigate", { url: "about:blank" });
-    await page.send("Page.navigate", { url: SITE });
+    await page.send("Page.navigate", { url: SITE + path });
   };
   const left = () => page.read("document.querySelectorAll('main > section .unstruck').length");
   const scrollTo = async (y) => {
@@ -117,6 +117,62 @@ async function still() {
   return page;
 }
 
+/** The show beside "Make an account". */
+async function signUp(name, screen) {
+  const { page, picture, size, motion, scrollTo, furthest } = await visitor(`signup-${name}`);
+  const go = async () => {
+    await page.send("Page.navigate", { url: "about:blank" });
+    await page.send("Page.navigate", { url: `${SITE}/signin?new` });
+    await until("the show", () => page.read("Boolean(document.querySelector('.hammer'))"), 15_000);
+    await page.read("document.fonts.ready.then(() => 1)");
+    if (await page.read("!matchMedia('(prefers-reduced-motion: reduce)').matches")) await until("the scenes to be drawn once", () => page.read("document.getElementById('pitch').dataset.ready === 'yes'"));
+  };
+  const typed = () => page.read("[...document.querySelectorAll('.slip span')].filter((n) => getComputedStyle(n).opacity === '1').length");
+  const reachable = () => page.read(`(() => { const seen = (id) => { const node = document.getElementById(id); const box = node.getBoundingClientRect();
+    return node.checkVisibility() && box.top >= 0 && box.bottom <= innerHeight; }; return seen("go") || seen("back-to-form") || seen("to-form"); })()`);
+  await size(screen);
+  await motion("no-preference");
+  await go();
+  await wait(300);
+  await picture(`signup-${name}-00`);
+  assert.equal(await typed(), 0);
+  assert.ok(await page.read("(() => { const b = document.getElementById('email').getBoundingClientRect(); return b.top > 0 && b.bottom < innerHeight; })()"), "the form comes first");
+  const end = await furthest();
+  assert.ok(end > screen.height * 12, "six scenes, each with room to play");
+  assert.ok(await page.read("(() => { const ids = [...document.querySelectorAll('[id]')].map((n) => n.id); return new Set(ids).size === ids.length; })()"), "no two things share an id");
+  const steps = Math.ceil(end / (screen.height * 0.3));
+  for (let i = 1; i <= steps; i++) {
+    await page.read(`scrollTo(0, ${Math.round((end * i) / steps)})`);
+    await wait(300);
+    await picture(`signup-${name}-${String(i).padStart(2, "0")}`);
+    assert.ok(await reachable(), "a way to the form is always in view");
+    assert.ok(await page.read("document.documentElement.scrollWidth <= innerWidth"), "never scrolls sideways");
+  }
+  assert.equal(await typed(), 5, "the hammers typed NOTES");
+  for (const act of ["act-type", "act-key", "act-cards", "act-seal"]) { // finished scenes leave their words free
+    await scrollTo(await page.read(`document.getElementById("${act}").getBoundingClientRect().bottom + scrollY - innerHeight - 2`));
+    await wait(250);
+    const gap = await page.read(`(() => { const act = document.getElementById("${act}"); const line = act.querySelector("h2").getBoundingClientRect().top;
+      return line - Math.max(...[...act.querySelectorAll(".thing, .slug, .bow, .envelope")].map((n) => n.getBoundingClientRect().bottom)); })()`);
+    assert.ok(gap >= 0, `${act}: something covers the words by ${Math.round(-gap)} pixels`);
+  }
+  await scrollTo(end);
+  await until("one button at the end", () => page.read("document.getElementById('back-to-form').hidden"));
+  await page.read("document.getElementById('to-form').click()");
+  await until("the form", () => page.read("scrollY === 0 && document.activeElement.id === 'email'"));
+  await page.read("[...document.querySelectorAll('#links button')].find((b) => /sign in/i.test(b.textContent)).click()");
+  await wait(200);
+  assert.ok(await page.read("!document.getElementById('pitch').checkVisibility() && document.getElementById('back-to-form').hidden"), "signing in stays calm");
+  await picture(`signup-${name}-signin`);
+  await motion("reduce");
+  await go();
+  await wait(300);
+  assert.equal(await page.read("document.getAnimations().length"), 0);
+  await picture(`signup-${name}-still`, { width: screen.width, height: await page.read("document.documentElement.scrollHeight") });
+  step(`${name}: the show beside sign-up plays with the scroll, the form stays in reach, and it is still when asked`);
+  return page;
+}
+
 async function speed() {
   const { page, size, ready, open, furthest } = await visitor("speed");
   // A normal 4G phone: 9 Mbit/s, 85 ms away, with a processor a quarter as fast as this Mac's.
@@ -131,16 +187,16 @@ async function speed() {
   assert.ok(shownAt < 2_500, "the headline takes too long");
   await wait(1500);
 
-  for (const [name, screen] of [["phone", PHONE], ["laptop", LAPTOP]]) {
+  for (const [name, screen, path] of [["phone", PHONE], ["laptop", LAPTOP], ["phone, sign-up", PHONE, "/signin?new"], ["laptop, sign-up", LAPTOP, "/signin?new"]]) {
     await size(screen);
-    await open();
+    await open(path);
     await ready();
     await wait(2500);
     await page.read(`(() => { window.frames = []; let before = 0;
       const next = (now) => { if (before) frames.push([now - before, scrollY]); before = now; requestAnimationFrame(next); }; requestAnimationFrame(next); })()`);
     const end = await furthest();
     for (const distance of [-end, end]) {
-      await page.send("Input.synthesizeScrollGesture", { x: 150, y: 200, yDistance: distance, speed: 1400, gestureSourceType: screen.mobile ? "touch" : "mouse" });
+      await page.send("Input.synthesizeScrollGesture", { x: 150, y: 200, yDistance: distance, speed: path ? 3000 : 1400, gestureSourceType: screen.mobile ? "touch" : "mouse" });
     }
     const frames = (await page.read("frames")).filter(([, y], i, list) => i && y !== list[i - 1][1]);
     const seconds = frames.reduce((sum, [time]) => sum + time, 0) / 1000;
@@ -179,10 +235,10 @@ async function frontDoor(world) {
 async function check() {
   const { world, server } = await startWithAccounts(PORT, groqModels);
   whenStuck(async () => server.output.slice(-800));
-  const only = process.env.ONLY; // one part by itself: laptop, phone, still, door or speed
-  if (only) return void await { laptop: () => typing("laptop", LAPTOP), phone: () => typing("phone", PHONE), still, door: () => frontDoor(world), speed }[only]();
-  const pages = await Promise.all([typing("laptop", LAPTOP), typing("phone", PHONE), still(), frontDoor(world)]);
-  pages.push(await speed()); // alone, or the others would slow it down
+  const only = process.env.ONLY; // one part by itself: laptop, phone, still, signup, door or speed
+  const alone = only && await { laptop: () => typing("laptop", LAPTOP), phone: () => typing("phone", PHONE), still, signup: () => Promise.all([signUp("laptop", LAPTOP), signUp("phone", PHONE)]), door: () => frontDoor(world), speed }[only]?.();
+  const pages = only ? [alone].flat() : await Promise.all([typing("laptop", LAPTOP), typing("phone", PHONE), still(), frontDoor(world), signUp("laptop", LAPTOP), signUp("phone", PHONE)]);
+  if (!only) pages.push(await speed()); // alone, or the others would slow it down
   for (const { problems } of pages) assert.deepEqual(problems, []);
 }
 

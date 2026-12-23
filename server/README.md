@@ -82,6 +82,7 @@ npm run check:accounts   # a first visit from sign-up to typed words, two accoun
 | `../web/js/scroll.js` | Turns scrolling into typing |
 | `../web/write.html`, `../web/js/app.js` | The writing page |
 | `../web/js/signin.js`, `../web/js/key.js` | The sign-in page and the key guide |
+| `../web/show.css`, `../web/js/show.js` | The scenes beside "Make an account" |
 | `../web/js/session.js` | The recording rules: hold, release, cancel, retry |
 | `../web/js/recorder.js` | The microphone |
 | `../web/js/page.js` | The letter on the paper: typing out, rolling, the capsule |

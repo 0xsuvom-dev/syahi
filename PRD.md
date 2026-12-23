@@ -669,7 +669,11 @@ The page visitors see before signing in. It must feel like the product, not a te
 
 ### 9.5 Sign-in and key guide
 
-Same paper, capsule and fonts, but calm: these pages are for getting something done. The key guide shows progress as five steps typed on the sheet; a finished step gets a small ink tick. On success the capsule light turns on and "Connected" is typed.
+Same paper, capsule and fonts. Signing in, resetting a password and the key guide are calm: these pages are for getting something done.
+
+"Make an account" also sells the product. Beside the form (below it on a phone), six scenes of real-looking things play as the reader scrolls, each with one short line: an enamel button is held down, typewriter hammers print a word, an ink bottle spills, cards are pinned to a board, a key opens a padlock, and a letter is sealed with wax. The form comes first and a way back to it is always in view. With reduced motion the scenes stand finished and still. Everything is drawn with gradients, with no pictures to download.
+
+The key guide shows progress as five steps typed on the sheet; a finished step gets a small ink tick. On success the capsule light turns on and "Connected" is typed.
 
 ### 9.6 Small screens
 
